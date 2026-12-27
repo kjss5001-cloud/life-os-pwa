@@ -86,8 +86,11 @@ let DATA={},curTab='home';
 document.getElementById('tiles').innerHTML=TILES.map(t=>
  t.href?`<a class="tile" href="${t.href}">${t.name}<small>${t.desc}</small><span class="st">${t.st}</span></a>`
  :`<button class="tile" onclick="goTab('${t.view}')">${t.name}<small>${t.desc}</small><span class="st">${t.st}</span></button>`).join('');
+const TAB_HREF={schedule:'hatch://space/iljeong',cleanup:'hatch://space/meil-jeongri'};
 document.getElementById('tabs').innerHTML=TABS.map(t=>
- `<button id="tab-${t.id}" onclick="goTab('${t.id}')"><b>${t.icon}</b>${t.name}</button>`).join('');
+ TAB_HREF[t.id]
+ ?`<button id="tab-${t.id}" onclick="location.href='${TAB_HREF[t.id]}'"><b>${t.icon}</b>${t.name}</button>`
+ :`<button id="tab-${t.id}" onclick="goTab('${t.id}')"><b>${t.icon}</b>${t.name}</button>`).join('');
 
 function goTab(id){
   curTab=id;
