@@ -47,24 +47,29 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 <div id="view-home">
 <div class="sub">개인 생활 관리</div>
 <h1>현준의 Life OS</h1>
-<div class="card" id="mood" style="margin-top:10px">
+<div class="card" id="mood" style="margin-top:10px;height:220px;overflow-y:auto;cursor:pointer" onclick="toggleWeather()">
   <div class="who"><span id="mood-head">오늘의 무드</span><span id="mood-time"></span></div>
   <div class="body" id="mood-body">날씨 불러오는 중…</div>
 </div>
 <div class="summary-scroll" id="summary"></div>
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
 <div class="grid" id="tiles"></div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+<div style="display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px">
   <a class="tile" href="https://github.com/kjss5001-cloud/life-os-pwa/blob/main/game-report.md">🎮 게임 개발 보고서<small>코덱스 매시간 갱신</small></a>
   <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
-<div class="card" id="garden" style="margin-top:10px;position:relative;height:150px;overflow:hidden;background:linear-gradient(180deg,#1d3557 0%,#2a5d3a 70%,#1e4629 100%)">
-  <div class="who"><span>🌱 작은 정원</span><span id="pet-state"></span></div>
-  <div style="position:absolute;bottom:8px;left:10px;font-size:20px">🌿 🌷 🌿</div>
-  <div style="position:absolute;bottom:8px;right:10px;font-size:20px">🌻 🌿</div>
-  <div id="pet" style="position:absolute;bottom:22px;left:45%;font-size:34px;transition:left 1.2s ease,bottom .4s ease;cursor:pointer">🐰</div>
-  <div id="pet-msg" style="position:absolute;top:34px;left:0;right:0;text-align:center;font-size:13px"></div>
-</div>
+<div id="garden" style="margin-top:14px;position:relative;height:170px;overflow:hidden;border-radius:24px;background:linear-gradient(180deg,#a8c8ec 0%,#dcefd8 55%,#b7d9a8 100%)">
+  <div style="position:absolute;top:10px;left:14px;font-size:13px;font-weight:600;color:#33513a">🌱 작은 정원</div>
+  <div id="pet-state" style="position:absolute;top:10px;right:14px;font-size:12px;color:#33513a"></div>
+  <div style="position:absolute;bottom:-42px;left:-25%;width:90%;height:90px;border-radius:50%;background:#9cc98a;transform:rotate(3deg)"></div>
+  <div style="position:absolute;bottom:-35px;right:-30%;width:90%;height:90px;border-radius:50%;background:#cddfc3;transform:rotate(-4deg)"></div>
+  <div style="position:absolute;bottom:16px;left:12%;font-size:15px;filter:saturate(.72);opacity:.85">🌷</div>
+  <div style="position:absolute;bottom:30px;left:34%;font-size:11px;filter:saturate(.72);opacity:.85">🌼</div>
+  <div style="position:absolute;bottom:12px;right:16%;font-size:19px;filter:saturate(.72);opacity:.85">🌻</div>
+  <div style="position:absolute;bottom:34px;right:38%;font-size:11px;filter:saturate(.72);opacity:.85">🌸</div>
+  <div style="position:absolute;bottom:20px;left:58%;font-size:15px;filter:saturate(.72);opacity:.85">🌿</div>
+  <div id="pet" style="position:absolute;bottom:22px;left:45%;font-size:32px;filter:drop-shadow(0 3px 2px #526b4226);transition:left 1.6s ease,bottom .5s ease;cursor:pointer;z-index:1">🐰</div>
+  <div id="pet-msg" style="position:absolute;top:36px;left:0;right:0;text-align:center;font-size:13px;color:#33513a"></div>
 </div>
 
 <div id="view-detail" class="hidden">
@@ -196,12 +201,15 @@ fetch('data.json').then(r=>r.json()).then(d=>{
   const m=moods.find(x=>h<x[0])||moods[moods.length-1];
   document.getElementById('mood-head').textContent=m[1]+' · 오늘의 날씨';
   document.getElementById('mood-time').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1')
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1')
     .then(r=>r.json()).then(d=>{
       const c=d.current,dy=d.daily;
       const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
-      document.getElementById('mood-body').innerHTML=
-        `서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||''}<br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}° · 강수확률 ${dy.precipitation_probability_max[0]}%`;
+      window.__weather=`서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||''}<br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°<br><span style="opacity:.75;font-size:13px">눌러서 강수예측 보기</span>`;
+      const now=new Date().getHours();
+      window.__rain=d.hourly.precipitation_probability.slice(now,now+8).map((p,i)=>`${(now+i)%24}시 ${p}%`).join(' · ')
+        +`<br><span style="opacity:.75;font-size:13px">눌러서 날씨 보기</span>`;
+      document.getElementById('mood-body').innerHTML=window.__weather;
     }).catch(()=>{document.getElementById('mood-body').textContent='날씨를 불러오지 못했어요.';});
   // 펫: 전날 이행 기준 상태 (data.json pet)
   const pet=document.getElementById('pet');
@@ -233,6 +241,11 @@ function doneMission(){
   markMission();
 }
 
+let __rainMode=false;
+function toggleWeather(){
+  __rainMode=!__rainMode;
+  document.getElementById('mood-body').innerHTML=__rainMode?(window.__rain||'불러오는 중…'):(window.__weather||'불러오는 중…');
+}
 goTab('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
