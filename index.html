@@ -132,9 +132,10 @@ function goTab(id){
       +`<div class="note">칸을 누르면 맹구 앱으로 바로 열려요. 기록도 거기서 돼요.</div>`;
   }else if(id==='auto'){
     title.textContent='⚙️ 자동화';
-    const rows=(DATA.automation||[]).map(a=>
-      `<div class="row"><div>${a.name}<br><span>${a.when}</span></div><div>${a.state}</div></div>`).join('');
-    c.innerHTML=`<div class="card">${rows||'불러오는 중…'}</div>`;
+    c.innerHTML=(DATA.automation_groups||[]).map(g=>
+      `<div class="card"><div class="who"><span>${g.title}</span><span>${g.items.length}개</span></div>`+
+      g.items.map(a=>`<div class="row"><div>${a.name}<br><span>${a.when} · ${a.desc}</span></div><div>정상</div></div>`).join('')+
+      `</div>`).join('')||'불러오는 중…';
   }else if(id==='req'){
     title.textContent='📥 요청함';
     const rows=(DATA.projects||[]).map(p=>
