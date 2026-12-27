@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Life OS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1c1c1e">
+<style>
+body{margin:0;background:#1c1c1e;color:#fff;font-family:-apple-system,sans-serif;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.sub{font-size:13px;color:#aeaeb2}
+h1{font-size:26px;margin:2px 0 14px}
+.card{background:#2c2c2e;border-radius:18px;padding:14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+a.tile{display:block;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;font-size:15px}
+a.tile small{display:block;color:#aeaeb2;font-size:12px;margin-top:6px;line-height:1.5}
+.who{font-size:12px;color:#aeaeb2;display:flex;justify-content:space-between}
+.body{font-size:14px;line-height:1.6;margin-top:4px}
+.dots{display:flex;gap:6px;margin-top:10px}
+.dots span{width:18px;height:4px;border-radius:2px;background:#48484a}
+.dots span.on{background:#fff}
+</style>
+</head>
+<body>
+<div class="sub">개인 생활 관리</div>
+<h1>현준의 Life OS</h1>
+<div class="card" id="summary">
+  <div class="who"><span id="who">오늘의 종합 · 짱구</span><span id="when"></span></div>
+  <div class="body" id="body">불러오는 중…</div>
+  <div class="dots"><span id="d1" class="on"></span><span id="d2"></span></div>
+</div>
+<div class="grid" id="tiles"></div>
+<script>
+const TILES=[
+ {name:'📅 일정',desc:'데이트·여행·코디',href:'https://muse.ai'},
+ {name:'🧹 정리',desc:'메일·저장 게시물·탈퇴',href:'https://muse.ai'},
+ {name:'👛 돈',desc:'가계부',href:'pickle://mini-app?id=2c34f31b-b0b8-4e78-a41a-d7df8c0173b7'},
+ {name:'🏋 건강',desc:'식단·운동',href:'pickle://mini-app?id=748e1c36-7ed6-4c56-9c91-2fda6159a659'},
+ {name:'💼 일',desc:'QA 공고지원',href:'pickle://mini-app?id=28d89976-90c3-4131-8259-cfcd8ba40b72'},
+ {name:'👕 스케줄러',desc:'옷장·할 일',href:'pickle://mini-app?id=45e691e6-985e-4526-b088-4c5e33f23b5e'},
+];
+document.getElementById('tiles').innerHTML=TILES.map(t=>`<a class="tile" href="${t.href}">${t.name}<small>${t.desc}</small></a>`).join('');
+let summaries=[],i=0,timer;
+function show(){
+  if(!summaries.length)return;
+  const s=summaries[i%summaries.length];
+  document.getElementById('who').textContent='오늘의 종합 · '+s.who;
+  document.getElementById('when').textContent=s.when||'';
+  document.getElementById('body').innerHTML=s.body;
+  document.getElementById('d1').className=i%2===0?'on':'';
+  document.getElementById('d2').className=i%2===1?'on':'';
+}
+function rotate(){clearInterval(timer);timer=setInterval(()=>{i++;show();},6000);}
+document.getElementById('summary').onclick=()=>{i++;show();rotate();};
+fetch('data.json').then(r=>r.json()).then(d=>{summaries=d.summaries||[];show();rotate();})
+ .catch(()=>{document.getElementById('body').textContent='현황을 불러오지 못했어요.';});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
