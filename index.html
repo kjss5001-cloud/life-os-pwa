@@ -86,7 +86,7 @@ let DATA={},curTab='home';
 document.getElementById('tiles').innerHTML=TILES.map(t=>
  t.href?`<a class="tile" href="${t.href}">${t.name}<small>${t.desc}</small><span class="st">${t.st}</span></a>`
  :`<button class="tile" onclick="goTab('${t.view}')">${t.name}<small>${t.desc}</small><span class="st">${t.st}</span></button>`).join('');
-const TAB_HREF={schedule:'hatch://space/iljeong',cleanup:'hatch://space/meil-jeongri'};
+const TAB_HREF={};
 document.getElementById('tabs').innerHTML=TABS.map(t=>
  TAB_HREF[t.id]
  ?`<button id="tab-${t.id}" onclick="location.href='${TAB_HREF[t.id]}'"><b>${t.icon}</b>${t.name}</button>`
@@ -102,28 +102,18 @@ function goTab(id){
   const s=DATA.schedule||{},cl=DATA.cleanup||{};
   if(id==='schedule'){
     title.textContent='📅 일정';
-    c.innerHTML=`<div class="card"><div class="who"><span>공간 바로 열기</span></div><div class="body">일정 공간을 앱에서 그대로 열어요.</div><a class="btn" style="text-align:center;text-decoration:none" href="hatch://space/iljeong">일정 공간 열기</a><a class="btn gray" style="text-align:center;text-decoration:none" href="hatch://spaces/iljeong">안 열리면 이걸 눌러 보세요</a></div><div class="card"><div class="who"><span>데이트 코스</span><span>${s.when||''}</span></div>
-      <div class="body">${s.date||'불러오는 중…'}</div>
-      <button class="btn" onclick="sendReq('데이트 코스 확정 요청')">이 코스로 확정 요청</button></div>
-      <div class="card"><div class="who"><span>도쿄 벚꽃 여행</span><span>${s.when||''}</span></div>
-      <div class="body">${s.travel||''}</div></div>
-      <div class="card"><div class="who"><span>코디</span></div>
-      <div class="body">${s.outfit||''}</div></div>
-      <div class="card"><div class="who"><span>데이트 설정</span></div>
-      <label>예산 (원)</label><input id="budget" inputmode="numeric" placeholder="예: 100000">
-      <label>취향·피하고 싶은 것</label><textarea id="taste" rows="2" placeholder="예: 웨이팅 긴 곳 제외"></textarea>
-      <button class="btn" onclick="sendSettings()">설정 보내기</button>
-      <div class="note">보내면 짱구가 받아서 일정에 반영해요.</div></div>`;
+    c.innerHTML=`
+      <a class="tile" style="margin-bottom:10px" href="hatch://space/iljeong?tab=date">💑 데이트<small>이번 코스 1/2~3 · 다음 1/9~10</small><span class="st">방향 선택 대기 중</span></a>
+      <a class="tile" style="margin-bottom:10px" href="hatch://space/iljeong?tab=travel">✈️ 여행<small>도쿄 벚꽃 4/3~5 숙소 예약 완료</small><span class="st">항공권 가격 추적 중</span></a>
+      <a class="tile" style="margin-bottom:10px" href="hatch://space/iljeong?tab=outfit">👔 코디<small>월요일 08:25 갱신</small><span class="st">옷장 5벌 동기화됨</span></a>
+      <div class="note">칸을 누르면 일정 공간의 그 탭으로 바로 가요.</div>`;
   }else if(id==='cleanup'){
     title.textContent='🧹 정리';
-    c.innerHTML=`<div class="card"><div class="who"><span>공간 바로 열기</span></div><div class="body">정리함 공간을 앱에서 그대로 열어요.</div><a class="btn" style="text-align:center;text-decoration:none" href="hatch://space/meil-jeongri">정리함 공간 열기</a><a class="btn gray" style="text-align:center;text-decoration:none" href="hatch://spaces/meil-jeongri">안 열리면 이걸 눌러 보세요</a></div><div class="card"><div class="who"><span>메일</span><span>${cl.when||''}</span></div>
-      <div class="body">${cl.mail||'불러오는 중…'}</div>
-      <button class="btn" onclick="sendReq('메일 모두 읽기 요청')">모두 읽기 요청</button>
-      <button class="btn gray" onclick="sendReq('광고 메일 모두 삭제 요청')">광고 모두 삭제 요청</button></div>
-      <div class="card"><div class="who"><span>사이트 탈퇴</span></div>
-      <div class="body">${cl.sites||''}</div></div>
-      <div class="card"><div class="who"><span>저장 게시물</span></div>
-      <div class="body">${cl.saved||''}</div></div>`;
+    c.innerHTML=`
+      <a class="tile" style="margin-bottom:10px" href="hatch://space/meil-jeongri?tab=saved">🔖 저장 게시물<small>5,904건 · 6개 카테고리</small><span class="st">분류 정상</span></a>
+      <a class="tile" style="margin-bottom:10px" href="hatch://space/meil-jeongri?tab=mail">✉️ 메일<small>Gmail·네이버</small><span class="st">안 읽음 17건 · 광고 0건</span></a>
+      <a class="tile" style="margin-bottom:10px" href="hatch://space/meil-jeongri?tab=sites">🚪 사이트 탈퇴<small>후보 78곳</small><span class="st">영풍문고·리빙25 완료</span></a>
+      <div class="note">칸을 누르면 정리함 공간의 그 탭으로 바로 가요.</div>`;
   }else if(id==='life'){
     title.textContent='🌿 생활';
     c.innerHTML=(DATA.life||[]).map(t=>
