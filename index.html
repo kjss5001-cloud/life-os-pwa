@@ -21,7 +21,10 @@ h2{font-size:20px;margin:4px 0 12px}
 .tile .st{display:block;font-size:12px;margin-top:8px;color:#fff;line-height:1.5}
 .who{font-size:12px;color:#aeaeb2;display:flex;justify-content:space-between}
 .body{font-size:14px;line-height:1.65;margin-top:4px}
-.dots{display:flex;gap:6px;margin-top:10px}
+.dots{display:flex;gap:6px;margin:8px 0 12px}
+.summary-scroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.summary-scroll::-webkit-scrollbar{display:none}
+.summary-card{flex:0 0 92%;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
 .dots span{width:18px;height:4px;border-radius:2px;background:#48484a}
 .dots span.on{background:#fff}
 .btn{display:block;width:100%;background:#0a84ff;color:#fff;border:0;border-radius:14px;padding:13px;font-size:15px;margin-top:10px}
@@ -31,10 +34,10 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 .hidden{display:none}
 .back{background:none;border:0;color:#0a84ff;font-size:15px;padding:0;margin-bottom:8px}
 .note{font-size:12px;color:#aeaeb2;line-height:1.5;margin-top:10px}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(28,28,30,.94);backdrop-filter:blur(12px);display:flex;padding:8px 4px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #38383a}
+.tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:50;background:rgba(44,44,46,.92);backdrop-filter:blur(16px);display:flex;padding:8px 6px;border:1px solid #48484a;border-radius:26px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .tabs button{flex:1;background:none;border:0;color:#aeaeb2;font-size:11px;padding:6px 0}
 .tabs button b{display:block;font-size:19px;margin-bottom:2px;font-weight:400}
-.tabs button.on{color:#fff}
+.tabs button.on{color:#fff;background:#48484a;border-radius:18px}
 .row{display:flex;justify-content:space-between;font-size:13px;padding:9px 0;border-bottom:1px solid #38383a}
 .row:last-child{border-bottom:0}
 .row span{color:#aeaeb2}
@@ -44,11 +47,8 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 <div id="view-home">
 <div class="sub">개인 생활 관리</div>
 <h1>현준의 Life OS</h1>
-<div class="card" id="summary">
-  <div class="who"><span id="who">오늘의 종합 · 짱구</span><span id="when"></span></div>
-  <div class="body" id="body">불러오는 중…</div>
-  <div class="dots"><span id="d1" class="on"></span><span id="d2"></span></div>
-</div>
+<div class="summary-scroll" id="summary"></div>
+<div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
 <div class="grid" id="tiles"></div>
 <div class="card" style="margin-top:10px">
   <div class="who"><span>오늘 챙길 것</span></div>
@@ -169,22 +169,25 @@ function sendRequest(){
   if(!t){alert('내용을 입력해 주세요.');return;}
   sendReq(`[${w}] ${t}`);
 }
-let summaries=[],i=0,timer;
+let summaries=[];
+const SUMMARY_HREF={'짱구':'hatch://space/oneulyi-jonghab','맹구':'pickle://mini-app?id=b95ead8c-95be-4dda-a2d7-9ee85f0bb8cb'};
 function show(){
-  if(!summaries.length)return;
-  const s=summaries[i%summaries.length];
-  document.getElementById('who').textContent='오늘의 종합 · '+s.who;
-  document.getElementById('when').textContent=s.when||'';
-  document.getElementById('body').innerHTML=s.body;
-  document.getElementById('d1').className=i%2===0?'on':'';
-  document.getElementById('d2').className=i%2===1?'on':'';
+  const box=document.getElementById('summary');
+  box.innerHTML=summaries.map(s=>
+   `<a class="summary-card" href="${SUMMARY_HREF[s.who]||'#'}">
+     <div class="who"><span>오늘의 종합 · ${s.who}</span><span>${s.when||''}</span></div>
+     <div class="body">${s.body}</div>
+     <div class="note">눌러서 ${s.who} 오늘의 종합 열기 ›</div></a>`).join('');
+  box.onscroll=()=>{
+    const idx=Math.round(box.scrollLeft/box.clientWidth);
+    document.getElementById('d1').className=idx===0?'on':'';
+    document.getElementById('d2').className=idx===1?'on':'';
+  };
 }
-function rotate(){clearInterval(timer);timer=setInterval(()=>{i++;show();},8000);}
-document.getElementById('summary').onclick=()=>{i++;show();rotate();};
 fetch('data.json').then(r=>r.json()).then(d=>{
-  DATA=d;summaries=d.summaries||[];show();rotate();
+  DATA=d;summaries=d.summaries||[];show();
   document.getElementById('today-list').innerHTML=(d.today||[]).join('<br>')||'없어요';
-}).catch(()=>{document.getElementById('body').textContent='현황을 불러오지 못했어요.';});
+}).catch(()=>{document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
 goTab('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
