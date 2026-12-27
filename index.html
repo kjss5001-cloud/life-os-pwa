@@ -47,22 +47,23 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 <div id="view-home">
 <div class="sub">개인 생활 관리</div>
 <h1>현준의 Life OS</h1>
+<div class="card" id="mood" style="margin-top:10px">
+  <div class="who"><span id="mood-head">오늘의 무드</span><span id="mood-time"></span></div>
+  <div class="body" id="mood-body">날씨 불러오는 중…</div>
+</div>
 <div class="summary-scroll" id="summary"></div>
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
 <div class="grid" id="tiles"></div>
-<div class="card" id="mood" style="margin-top:10px">
-  <div class="who"><span id="mood-head">오늘의 무드</span><span id="mood-time"></span></div>
-  <div class="body" id="mood-body"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+  <a class="tile" href="https://github.com/kjss5001-cloud/life-os-pwa/blob/main/game-report.md">🎮 게임 개발 보고서<small>코덱스 매시간 갱신</small></a>
+  <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
-<div class="card">
-  <div class="who"><span>🎲 오늘의 랜덤 미션</span><span>하루 한 번</span></div>
-  <div class="body" id="mission"></div>
-  <button class="btn gray" id="mission-btn" onclick="doneMission()">했어요</button>
-</div>
-<div class="card">
-  <div class="who"><span>오늘 하루 색</span><span>눌러서 기록</span></div>
-  <div id="colors" style="display:flex;gap:8px;margin-top:10px"></div>
-  <div class="note" id="color-note"></div>
+<div class="card" id="garden" style="margin-top:10px;position:relative;height:150px;overflow:hidden;background:linear-gradient(180deg,#1d3557 0%,#2a5d3a 70%,#1e4629 100%)">
+  <div class="who"><span>🌱 작은 정원</span><span id="pet-state"></span></div>
+  <div style="position:absolute;bottom:8px;left:10px;font-size:20px">🌿 🌷 🌿</div>
+  <div style="position:absolute;bottom:8px;right:10px;font-size:20px">🌻 🌿</div>
+  <div id="pet" style="position:absolute;bottom:22px;left:45%;font-size:34px;transition:left 1.2s ease,bottom .4s ease;cursor:pointer">🐰</div>
+  <div id="pet-msg" style="position:absolute;top:34px;left:0;right:0;text-align:center;font-size:13px"></div>
 </div>
 </div>
 
@@ -185,43 +186,43 @@ function show(){
   };
 }
 fetch('data.json').then(r=>r.json()).then(d=>{
-  DATA=d;summaries=d.summaries||[];show();
+  DATA=d;summaries=d.summaries||[];show();if(window.__setPet)window.__setPet(d.pet);
 
 }).catch(()=>{document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
 
 (function(){
   const h=new Date().getHours();
-  const moods=[
-    [5,'🌙 새벽','linear-gradient(135deg,#232946,#121629)','아직 조용한 시간이에요. 오늘 계획만 가볍게 봐요.'],
-    [9,'🌅 아침','linear-gradient(135deg,#f6a365,#d96c47)','하루 시작이에요. 오늘의 종합부터 확인해요.'],
-    [12,'☀️ 오전','linear-gradient(135deg,#56ccf2,#2f80ed)','집중하기 좋은 시간이에요.'],
-    [17,'🌤️ 오후','linear-gradient(135deg,#43cea2,#185a9d)','오후예요. 도쿄 가격 확인 시간도 챙겨요.'],
-    [21,'🌇 저녁','linear-gradient(135deg,#8e2de2,#ff6a00)','저녁이에요. 오늘 하루 색을 골라 보세요.'],
-    [24,'🌙 밤','linear-gradient(135deg,#232946,#121629)','밤이에요. 내일 일정만 보고 쉬어요.'],
-  ];
+  const moods=[[5,'🌙 새벽'],[9,'🌅 아침'],[12,'☀️ 오전'],[17,'🌤️ 오후'],[21,'🌇 저녁'],[24,'🌙 밤']];
   const m=moods.find(x=>h<x[0])||moods[moods.length-1];
-  const card=document.getElementById('mood');
-  card.style.background=m[2];
-  document.getElementById('mood-head').textContent=m[1];
+  document.getElementById('mood-head').textContent=m[1]+' · 오늘의 날씨';
   document.getElementById('mood-time').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
-  document.getElementById('mood-body').textContent=m[3];
-  const missions=['물 한 잔 천천히 마시기','창밖 사진 한 장 찍기','좋아하는 노래 한 곡 끝까지 듣기','책상 위 한 가지만 정리하기','스트레칭 1분 하기','고마운 사람 한 명 떠올리기','새로운 길로 5분 걷기','오늘 잘한 일 하나 적기'];
-  const day=Math.floor(Date.now()/86400000);
-  document.getElementById('mission').textContent=missions[day%missions.length];
-  if(localStorage.getItem('mission-'+day)==='done')markMission();
-  const cols=['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#4dabf7','#9775fa','#f783ac'];
-  const box=document.getElementById('colors');
-  const todayKey='color-'+new Date().toISOString().slice(0,10);
-  cols.forEach(c=>{
-    const b=document.createElement('button');
-    b.style.cssText=`flex:1;height:36px;border-radius:12px;border:2px solid ${localStorage.getItem(todayKey)===c?'#fff':'transparent'};background:${c}`;
-    b.onclick=()=>{localStorage.setItem(todayKey,c);
-      [...box.children].forEach(x=>x.style.borderColor='transparent');
-      b.style.borderColor='#fff';
-      document.getElementById('color-note').textContent='오늘 색으로 기록했어요.';};
-    box.appendChild(b);
-  });
-  if(localStorage.getItem(todayKey))document.getElementById('color-note').textContent='오늘 색이 기록돼 있어요.';
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1')
+    .then(r=>r.json()).then(d=>{
+      const c=d.current,dy=d.daily;
+      const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
+      document.getElementById('mood-body').innerHTML=
+        `서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||''}<br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}° · 강수확률 ${dy.precipitation_probability_max[0]}%`;
+    }).catch(()=>{document.getElementById('mood-body').textContent='날씨를 불러오지 못했어요.';});
+  // 펫: 전날 이행 기준 상태 (data.json pet)
+  const pet=document.getElementById('pet');
+  let lively=true;
+  window.__setPet=function(p){
+    lively=!p||p.mood!=='down';
+    document.getElementById('pet-state').textContent=p?p.label:'';
+    pet.textContent=lively?'🐰':'🐢';
+    if(!lively)pet.style.filter='grayscale(.5)';
+  };
+  setInterval(()=>{
+    pet.style.left=(8+Math.random()*78)+'%';
+    pet.style.bottom=(lively?22+Math.random()*36:18+Math.random()*8)+'px';
+  },lively?1600:3200);
+  pet.onclick=()=>{
+    const msgs=lively?['오늘도 힘내요!','잘하고 있어요!','폴짝!']:['조금 쉬어가요…','내일은 더 나을 거예요'];
+    const el=document.getElementById('pet-msg');
+    el.textContent=msgs[Math.floor(Math.random()*msgs.length)];
+    pet.style.bottom='64px';
+    setTimeout(()=>{el.textContent='';},1800);
+  };
 })();
 function markMission(){
   const b=document.getElementById('mission-btn');
