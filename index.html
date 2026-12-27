@@ -12,18 +12,27 @@
 body{margin:0;background:#1c1c1e;color:#fff;font-family:-apple-system,sans-serif;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
 .sub{font-size:13px;color:#aeaeb2}
 h1{font-size:26px;margin:2px 0 14px}
+h2{font-size:20px;margin:4px 0 12px}
 .card{background:#2c2c2e;border-radius:18px;padding:14px;margin-bottom:10px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-a.tile{display:block;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;font-size:15px}
-a.tile small{display:block;color:#aeaeb2;font-size:12px;margin-top:6px;line-height:1.5}
+.tile{display:block;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;font-size:15px;border:0;text-align:left;width:100%}
+.tile small{display:block;color:#aeaeb2;font-size:12px;margin-top:6px;line-height:1.5}
 .who{font-size:12px;color:#aeaeb2;display:flex;justify-content:space-between}
 .body{font-size:14px;line-height:1.6;margin-top:4px}
 .dots{display:flex;gap:6px;margin-top:10px}
 .dots span{width:18px;height:4px;border-radius:2px;background:#48484a}
 .dots span.on{background:#fff}
+.btn{display:block;width:100%;background:#0a84ff;color:#fff;border:0;border-radius:14px;padding:13px;font-size:15px;margin-top:10px}
+.btn.gray{background:#48484a}
+input,textarea{width:100%;box-sizing:border-box;background:#1c1c1e;color:#fff;border:1px solid #48484a;border-radius:12px;padding:12px;font-size:15px;margin-top:8px}
+label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
+.hidden{display:none}
+.back{background:none;border:0;color:#0a84ff;font-size:15px;padding:0;margin-bottom:8px}
+.note{font-size:12px;color:#aeaeb2;line-height:1.5;margin-top:10px}
 </style>
 </head>
 <body>
+<div id="home">
 <div class="sub">개인 생활 관리</div>
 <h1>현준의 Life OS</h1>
 <div class="card" id="summary">
@@ -32,16 +41,75 @@ a.tile small{display:block;color:#aeaeb2;font-size:12px;margin-top:6px;line-heig
   <div class="dots"><span id="d1" class="on"></span><span id="d2"></span></div>
 </div>
 <div class="grid" id="tiles"></div>
+</div>
+
+<div id="detail" class="hidden">
+<button class="back" onclick="goHome()">‹ 뒤로</button>
+<h2 id="dtitle"></h2>
+<div id="dcontent"></div>
+</div>
+
 <script>
+const ENDPOINT='https://formsubmit.co/ajax/kjss5001@gmail.com';
 const TILES=[
- {name:'📅 일정',desc:'데이트·여행·코디',href:'https://muse.ai'},
- {name:'🧹 정리',desc:'메일·저장 게시물·탈퇴',href:'https://muse.ai'},
+ {name:'📅 일정',desc:'데이트·여행·코디',view:'schedule'},
+ {name:'🧹 정리',desc:'메일·저장 게시물·탈퇴',view:'cleanup'},
  {name:'👛 돈',desc:'가계부',href:'pickle://mini-app?id=2c34f31b-b0b8-4e78-a41a-d7df8c0173b7'},
  {name:'🏋 건강',desc:'식단·운동',href:'pickle://mini-app?id=748e1c36-7ed6-4c56-9c91-2fda6159a659'},
  {name:'💼 일',desc:'QA 공고지원',href:'pickle://mini-app?id=28d89976-90c3-4131-8259-cfcd8ba40b72'},
  {name:'👕 스케줄러',desc:'옷장·할 일',href:'pickle://mini-app?id=45e691e6-985e-4526-b088-4c5e33f23b5e'},
 ];
-document.getElementById('tiles').innerHTML=TILES.map(t=>`<a class="tile" href="${t.href}">${t.name}<small>${t.desc}</small></a>`).join('');
+let DATA={};
+document.getElementById('tiles').innerHTML=TILES.map((t,i)=>
+ t.href?`<a class="tile" href="${t.href}">${t.name}<small>${t.desc}</small></a>`
+ :`<button class="tile" onclick="openView('${t.view}')">${t.name}<small>${t.desc}</small></button>`).join('');
+
+function goHome(){document.getElementById('detail').classList.add('hidden');document.getElementById('home').classList.remove('hidden');}
+function openView(v){
+  document.getElementById('home').classList.add('hidden');
+  document.getElementById('detail').classList.remove('hidden');
+  const c=document.getElementById('dcontent');
+  if(v==='schedule'){
+    document.getElementById('dtitle').textContent='📅 일정';
+    const s=DATA.schedule||{};
+    c.innerHTML=`<div class="card"><div class="who"><span>데이트 코스</span><span>${s.when||''}</span></div>
+      <div class="body">${s.date||'불러오는 중…'}</div>
+      <button class="btn" onclick="sendReq('데이트 코스 확정 요청')">이 코스로 확정 요청</button></div>
+      <div class="card"><div class="who"><span>도쿄 벚꽃 여행</span><span>${s.when||''}</span></div>
+      <div class="body">${s.travel||''}</div></div>
+      <div class="card"><div class="who"><span>코디</span></div>
+      <div class="body">${s.outfit||''}</div></div>
+      <div class="card"><div class="who"><span>데이트 설정</span></div>
+      <label>예산 (원)</label><input id="budget" inputmode="numeric" placeholder="예: 100000">
+      <label>취향·피하고 싶은 것</label><textarea id="taste" rows="2" placeholder="예: 웨이팅 긴 곳 제외"></textarea>
+      <button class="btn" onclick="sendSettings()">설정 보내기</button>
+      <div class="note">보내면 짱구가 받아서 일정에 반영해요.</div></div>`;
+  }else{
+    document.getElementById('dtitle').textContent='🧹 정리';
+    const s=DATA.cleanup||{};
+    c.innerHTML=`<div class="card"><div class="who"><span>메일</span><span>${s.when||''}</span></div>
+      <div class="body">${s.mail||'불러오는 중…'}</div>
+      <button class="btn" onclick="sendReq('메일 모두 읽기 요청')">모두 읽기 요청</button>
+      <button class="btn gray" onclick="sendReq('광고 메일 모두 삭제 요청')">광고 모두 삭제 요청</button></div>
+      <div class="card"><div class="who"><span>사이트 탈퇴</span></div>
+      <div class="body">${s.sites||''}</div></div>
+      <div class="card"><div class="who"><span>저장 게시물</span></div>
+      <div class="body">${s.saved||''}</div></div>`;
+  }
+  window.scrollTo(0,0);
+}
+async function sendReq(text){
+  const payload={_subject:'[Life OS 요청] '+text,message:text,at:new Date().toISOString()};
+  if(!ENDPOINT){alert('요청 전송 연결이 아직 안 됐어요.');return;}
+  try{await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});alert('보냈어요.');}
+  catch(e){alert('전송에 실패했어요.');}
+}
+function sendSettings(){
+  const b=document.getElementById('budget').value.trim();
+  const t=document.getElementById('taste').value.trim();
+  if(!b&&!t){alert('입력해 주세요.');return;}
+  sendReq(`데이트 설정 변경: 예산 ${b||'유지'}, 취향 ${t||'유지'}`);
+}
 let summaries=[],i=0,timer;
 function show(){
   if(!summaries.length)return;
@@ -54,7 +122,7 @@ function show(){
 }
 function rotate(){clearInterval(timer);timer=setInterval(()=>{i++;show();},6000);}
 document.getElementById('summary').onclick=()=>{i++;show();rotate();};
-fetch('data.json').then(r=>r.json()).then(d=>{summaries=d.summaries||[];show();rotate();})
+fetch('data.json').then(r=>r.json()).then(d=>{DATA=d;summaries=d.summaries||[];show();rotate();})
  .catch(()=>{document.getElementById('body').textContent='현황을 불러오지 못했어요.';});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
