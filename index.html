@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Life OS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -99,7 +99,7 @@ function goTab(id){
   const s=DATA.schedule||{},cl=DATA.cleanup||{};
   if(id==='schedule'){
     title.textContent='📅 일정';
-    c.innerHTML=`<div class="card"><div class="who"><span>데이트 코스</span><span>${s.when||''}</span></div>
+    c.innerHTML=`<div class="card"><div class="who"><span>공간 바로 열기</span></div><div class="body">일정 공간을 앱에서 그대로 열어요.</div><a class="btn" style="text-align:center;text-decoration:none" href="hatch://space/iljeong">일정 공간 열기</a><a class="btn gray" style="text-align:center;text-decoration:none" href="hatch://spaces/iljeong">안 열리면 이걸 눌러 보세요</a></div><div class="card"><div class="who"><span>데이트 코스</span><span>${s.when||''}</span></div>
       <div class="body">${s.date||'불러오는 중…'}</div>
       <button class="btn" onclick="sendReq('데이트 코스 확정 요청')">이 코스로 확정 요청</button></div>
       <div class="card"><div class="who"><span>도쿄 벚꽃 여행</span><span>${s.when||''}</span></div>
@@ -113,7 +113,7 @@ function goTab(id){
       <div class="note">보내면 짱구가 받아서 일정에 반영해요.</div></div>`;
   }else if(id==='cleanup'){
     title.textContent='🧹 정리';
-    c.innerHTML=`<div class="card"><div class="who"><span>메일</span><span>${cl.when||''}</span></div>
+    c.innerHTML=`<div class="card"><div class="who"><span>공간 바로 열기</span></div><div class="body">정리함 공간을 앱에서 그대로 열어요.</div><a class="btn" style="text-align:center;text-decoration:none" href="hatch://space/meil-jeongri">정리함 공간 열기</a><a class="btn gray" style="text-align:center;text-decoration:none" href="hatch://spaces/meil-jeongri">안 열리면 이걸 눌러 보세요</a></div><div class="card"><div class="who"><span>메일</span><span>${cl.when||''}</span></div>
       <div class="body">${cl.mail||'불러오는 중…'}</div>
       <button class="btn" onclick="sendReq('메일 모두 읽기 요청')">모두 읽기 요청</button>
       <button class="btn gray" onclick="sendReq('광고 메일 모두 삭제 요청')">광고 모두 삭제 요청</button></div>
@@ -135,7 +135,7 @@ function goTab(id){
     title.textContent='📥 요청함';
     const rows=(DATA.projects||[]).map(p=>
       `<div class="card"><div class="who"><span>${p.name}</span><span>${p.owner}</span></div>
-       <div class="body">단계: ${p.stage}<br>다음: ${p.next}</div></div>`).join('');
+       <div class="body">단계: ${p.stage}<br>다음: ${p.next}<br>막힌 점: ${p.blocked||'없음'}</div></div>`).join('');
     c.innerHTML=rows+`<div class="card"><div class="who"><span>새 지시 보내기</span></div>
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
       <label>내용</label><textarea id="reqtext" rows="3" placeholder="무엇을 해 드릴까요?"></textarea>
