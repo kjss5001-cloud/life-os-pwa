@@ -126,6 +126,7 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .nextRun:after{content:'›';margin-left:auto;font-size:18px}
 .period b,.taskHead b{color:var(--mint);font-size:12px}
 .clock{color:#94d5ff}
+.spaceLink{color:var(--mint);font-size:13px;text-decoration:none;padding:10px 0;white-space:nowrap}
 .detailLink{margin-bottom:10px}
 .detailLink:before{content:'›';float:right;color:var(--muted);font-size:19px}
 .taskHead,.period{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
@@ -262,11 +263,8 @@ document.getElementById('tiles').innerHTML=TILES.map((t,i)=>{
   return i<2?`<button class="tile" onclick="goTab('${id}')">${content}</button>`
     :`<a class="tile" href="${t.href}">${content}</a>`;
 }).join('');
-const TAB_HREF={};
 document.getElementById('tabs').innerHTML=TABS.map(t=>
- TAB_HREF[t.id]
- ?`<button id="tab-${t.id}" onclick="location.href='${TAB_HREF[t.id]}'"><b>${icon(t.id)}</b>${t.name}</button>`
- :`<button id="tab-${t.id}" onclick="goTab('${t.id}')"><b>${icon(t.id)}</b>${t.name}</button>`).join('');
+  `<button id="tab-${t.id}" onclick="goTab('${t.id}')"><b>${icon(t.id)}</b>${t.name}</button>`).join('');
 
 const escapeText=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const seoulDay=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
@@ -276,13 +274,16 @@ const sections={
 };
 function renderDetail(id,c){
   const info=DATA[id],schedule=id==='schedule';
-  if(!info){c.textContent=DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…';return}
+  const space=TILES[schedule?0:1].href;
+  const status=info?info.when:(DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…');
+  const header=`<div class="who"><span>${escapeText(status)}</span><a class="spaceLink" href="${space}">공간 열기 ›</a></div>`;
+  if(!info){c.innerHTML=header;return}
   const links=sections[id].map(([key,title,symbol])=>{
     const [main,...rest]=(info[key]||'정보 없음').split(/<br\s*\/?>/i);
-    return `<a class="tile detailLink" href="${TILES[schedule?0:1].href}?tab=${key}">${icon(symbol||key)}${title}<small>${escapeText(main)}</small><span class="st">${rest.map(escapeText).join('<br>')}</span></a>`;
+    return `<a class="tile detailLink" href="${space}?tab=${key}">${icon(symbol||key)}${title}<small>${escapeText(main)}</small><span class="st">${rest.map(escapeText).join('<br>')}</span></a>`;
   }).join('');
   const match=schedule?/데이트|코디|여행|항공|도쿄|숙소|일정/:/메일|탈퇴|사이트|게시물|보관함/;
-  c.innerHTML=`<div class="who">${escapeText(info.when)}</div>`+links+'<section class="card tasks"></section>';
+  c.innerHTML=header+links+'<section class="card tasks"></section>';
   mountTasks(c.querySelector('.tasks'),id,match);
   const related=(automationItems()||[]).filter(item=>match.test(item.name));
   if(related.length){
