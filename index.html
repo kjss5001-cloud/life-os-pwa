@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Life OS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.webp">
@@ -46,17 +46,42 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 body{max-width:600px;margin:auto;background:radial-gradient(ellipse 95% 420px at 10% 0,#163045,transparent),#091321;color:#f2f8ff;letter-spacing:-.025em;padding-top:calc(24px + env(safe-area-inset-top))}
 button,a{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit}
-header,.section{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 h1{font-size:24px;margin:5px 0}
 h2{font-size:19px;margin:22px 0 12px}
 .sub,.who,.note,.tile small,.row span,label{color:var(--muted)}
 #mood{font-size:12px;line-height:1.65;color:#d4e9fa;background:#ffffff09;border:1px solid var(--line);padding:7px 12px;border-radius:16px;text-align:right}
 #mood strong{font-size:14px;color:white}
-#rain{padding:12px}
-#garden{display:block;width:calc(100% + 32px);margin:10px -16px -14px;aspect-ratio:1.48;isolation:isolate;position:relative;overflow:hidden;color:white;background:none;padding:0;border:0;touch-action:manipulation}
+#mood{width:min(45%,170px);min-height:60px;white-space:nowrap}
+#garden{display:block;width:calc(100% + 32px);margin:10px -16px 0;aspect-ratio:1.48;isolation:isolate;position:relative;overflow:hidden;color:white;background:none;padding:0;border:0;touch-action:manipulation}
 #sea,#sea:after,#sea video{position:absolute;inset:0;width:100%;height:100%}
 #sea{top:27px;height:calc(100% - 27px);z-index:-1;overflow:hidden;mask-image:linear-gradient(transparent, #0006 19%,#000e 43%,black 83%,transparent);-webkit-mask-image:linear-gradient(transparent, #0006 19%,#000e 43%,black 83%,transparent)}
-#sea video{object-fit:cover;filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
+#sea{background:radial-gradient(ellipse at 50% 90%,#1988a0,#0f425f 56%,#091b30)}
+#sea video{object-fit:cover;opacity:.34;filter:blur(4px) saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s;
+  mask-image:linear-gradient(90deg,black,transparent 25% 75%,black);-webkit-mask-image:linear-gradient(90deg,black,transparent 25% 75%,black)}
+#otter{position:absolute;left:0;top:0;width:41%;height:auto;stroke:none;overflow:visible;pointer-events:none;filter:drop-shadow(0 7px 6px #001c3859)}
+#kick{transform-origin:64px 105px;animation:paddle var(--beat) ease-in-out infinite alternate}
+#eyes{transform-origin:119px 60px;animation:blink 4.6s infinite}
+#wave{transform-origin:141px 103px;transform:rotate(74deg)}
+#face{transform-origin:119px 74px}
+.greet #wave{animation:hello 1.85s ease-in-out}
+.greet #face{animation:tilt 1.85s ease-in-out}
+@keyframes paddle{from{transform:rotate(-10deg)}to{transform:rotate(14deg)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+@keyframes hello{15%,42%,69%{transform:rotate(-33deg)}28%,55%,82%{transform:rotate(13deg)}}
+@keyframes tilt{20%,75%{transform:rotate(-9deg)}}
+#sea .kelp{transform-origin:bottom;animation:sway 4s ease-in-out infinite alternate}
+#sea .right{animation-delay:-2.7s}
+@keyframes sway{from{rotate:-5deg}to{rotate:6deg}}
+.greet #sea .kelp{animation:surge 1.9s ease-out}
+.greet #sea .right{animation-delay:-.16s}
+@keyframes surge{18%{rotate:19deg}42%{rotate:-15deg}65%{rotate:10deg}85%{rotate:-5deg}}
+.ripple{position:absolute;width:36%;aspect-ratio:2;border:1px solid #bbfffa;border-radius:50%;pointer-events:none;animation:ripple 1.35s ease-out both}
+@keyframes ripple{from{transform:translate(-50%,-50%) scale(.08)}to{transform:translate(-50%,-50%) scale(1.65);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  #garden *{animation:none!important}
+  .greet #wave{transform:rotate(-24deg)}
+}
 #sea .kelp{position:absolute;bottom:0;width:18%;height:var(--growth,0%);transition:height 1.3s ease;fill:#55efbe66;stroke:#97ffda77;stroke-width:.6}
 .kelp.left{left:0}
 .kelp.right{right:0;transform:scaleX(-1)}
@@ -73,31 +98,21 @@ h2{font-size:19px;margin:22px 0 12px}
 .card,.tile,.summary-card{border-radius:20px;background:linear-gradient(125deg,#192b40,#112032);border:1px solid var(--line);box-shadow:0 8px 22px #01081226;padding:16px}
 .tile{font-weight:600}
 .tile small,.tile .st{font-weight:400}
-.tile .st,.back,.btn,.row>div:last-child,#count{color:var(--mint)}
+.tile .st,.back,.btn,.row>div:last-child{color:var(--mint)}
 .row{border-color:var(--line);line-height:1.65;gap:10px}
 .row>div:last-child{white-space:nowrap}
 input,textarea,select{background:#091421;border-color:#334960;font-size:16px}
 .btn{background:var(--mint);color:#092338;font-weight:700}
-.section h2{margin:0;font-size:17px}
-#count{font-size:13px}
-#tasks{padding:9px 16px 4px;margin:8px 0 19px}
-#tasks label{display:flex;align-items:center;gap:11px;min-height:46px;margin:0;color:#ebf3ff;cursor:pointer;font-size:14px;line-height:1.5}
-#tasks label+label{border-top:1px solid var(--line)}
-#tasks input{margin:0;flex:none;appearance:none;width:21px;height:21px;border:1.5px solid #7095aa;border-radius:50%;padding:0;background:transparent}
-#tasks input:checked{background:var(--mint);border-color:var(--mint)}
-#tasks input:checked:after{content:'✓';display:block;text-align:center;color:#083240;font-weight:bold}
-#tasks input:checked+span{text-decoration:line-through;color:var(--muted)}
-#tasks small{margin-left:auto;white-space:nowrap;color:#92c5dc;font-size:11px}
 .summary-card{height:auto;min-height:190px}
 .summary-card .who,.card .who{color:var(--mint);margin-bottom:8px}
 .dots span{width:6px;height:6px;background:#35485d}
 .dots span.on{background:var(--mint);width:18px;border-radius:8px}
-.tabs{max-width:580px;margin:auto;bottom:calc(9px + env(safe-area-inset-bottom));left:10px;right:10px;border-radius:23px;border:1px solid #ffffff20;background:#102135ed;backdrop-filter:blur(18px);padding:5px;box-shadow:0 6px 25px #0006}
+.tabs{max-width:none;margin:0;bottom:0;left:0;right:0;border-radius:0;border:0;border-top:1px solid #333;background:#1c1c1e;padding:8px 6px calc(8px + env(safe-area-inset-bottom));box-shadow:none}
 .tabs button{border-radius:17px;color:var(--muted)}
 .tabs button.on{color:var(--mint);background:#63f6d315}
 svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;width:21px;height:21px}
 #tiles svg{margin-right:8px;color:var(--mint)}
-@media(max-width:360px){h1{font-size:20px}#mood{padding:5px;font-size:11px}#tasks label{font-size:13px}}
+@media(max-width:360px){h1{font-size:20px}#mood{padding:5px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){#sea video,#sea:after,#sea .kelp{transition:none}}
 </style>
 </head>
@@ -105,19 +120,56 @@ svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-linecap:round;str
 <div id="view-home">
 <header>
   <div><div class="sub" id="mood-time"></div><h1>현준의 Life OS</h1></div>
-  <button id="mood" aria-controls="rain" aria-expanded="false" onclick="toggleWeather()">날씨 불러오는 중…</button>
+  <button id="mood" aria-live="polite" disabled>날씨 불러오는 중…</button>
 </header>
-<div id="rain" class="card" hidden></div>
-<button id="garden" aria-label="해달을 눌러 오늘의 이행률, 정리율, 수행율 보기" aria-describedby="pet-state">
-  <span id="sea"><video id="otter" muted loop playsinline preload="auto" aria-hidden="true" src="garden2.mp4#t=0.001"></video></span>
+
+<button id="garden" aria-label="해달에게 인사하고 응원 듣기" aria-describedby="pet-state">
+  <span id="sea"><video id="sea-video" muted loop playsinline preload="auto" aria-hidden="true" src="garden2.mp4#t=0.001"></video></span>
+  <svg id="otter" viewBox="0 0 200 152" aria-hidden="true">
+    <defs>
+      <radialGradient id="fur" cx=".6" cy=".25" r=".78">
+        <stop stop-color="#bf8964"/><stop offset=".65" stop-color="#875643"/><stop offset="1" stop-color="#503337"/>
+      </radialGradient>
+      <linearGradient id="cream" x2="0" y2="1">
+        <stop stop-color="#fff2cf"/><stop offset="1" stop-color="#e2ad7d"/>
+      </linearGradient>
+    </defs>
+    <g id="kick" fill="#603d37">
+      <path d="M76 96Q46 95 14 73Q-2 68 10 89Q26 114 74 119Z"/>
+      <ellipse cx="38" cy="113" rx="12" ry="21" transform="rotate(-49 38 113)"/>
+      <ellipse cx="50" cy="126" rx="12" ry="21" transform="rotate(-40 50 126)"/>
+    </g>
+    <path fill="url(#fur)" d="M42 109C39 69 93 56 134 72S151 135 94 139Q48 143 42 109Z"/>
+    <path fill="url(#cream)" d="M58 116Q61 97 105 82L148 87C155 130 82 150 58 116"/>
+    <g id="wave" fill="#724736">
+      <path d="M132 95Q152 95 162 76Q168 64 179 73Q190 86 166 108Q145 125 132 109Z"/>
+      <circle cx="173" cy="78" r="14"/>
+      <g fill="#e5a98e"><ellipse cx="173" cy="81" rx="7" ry="5"/>
+        <circle cx="165" cy="74" r="2.4"/><circle cx="172" cy="70" r="2.4"/><circle cx="180" cy="73" r="2.4"/>
+      </g>
+    </g>
+    <g id="face">
+      <g fill="#784c3c" stroke="#ac7657" stroke-width="4">
+        <circle cx="79" cy="36" r="11"/><circle cx="158" cy="36" r="11"/>
+      </g>
+      <ellipse cx="119" cy="58" rx="49" ry="43" fill="url(#fur)"/>
+      <path fill="url(#cream)" d="M75 65Q76 39 100 43Q119 51 138 43Q161 39 164 65C168 111 71 111 75 65"/>
+      <g id="eyes" fill="#241b22">
+        <ellipse cx="96" cy="60" rx="5.4" ry="6.5"/><ellipse cx="142" cy="60" rx="5.4" ry="6.5"/>
+        <g fill="white"><circle cx="98" cy="58" r="2"/><circle cx="144" cy="58" r="2"/></g>
+      </g>
+      <g fill="#f49684" opacity=".65"><ellipse cx="89" cy="71" rx="8" ry="4"/><ellipse cx="149" cy="71" rx="8" ry="4"/></g>
+      <g fill="#fff5dc"><ellipse cx="110" cy="73" rx="14" ry="11"/><ellipse cx="128" cy="73" rx="14" ry="11"/></g>
+      <path fill="#392427" d="M111 65C111 60 127 60 127 65Q119 78 111 65"/>
+      <path stroke="#532f29" stroke-width="2" d="M119 70V75Q114 81 110 76M119 75Q124 81 128 76"/>
+      <path stroke="#ffedca" stroke-width="1.4" d="M100 74L65 69M100 78L67 83M138 74L173 69M138 78L171 83"/>
+    </g>
+    <path fill="url(#fur)" d="M78 91C56 86 68 120 98 124Q116 122 107 108Z"/>
+    <path stroke="#533633" stroke-width="2" d="M102 122L99 117M107 119L103 114"/>
+  </svg>
   <span id="pet-state">바다 정원</span><span id="hint">해달을 눌러 보세요</span>
   <span id="pet-msg" role="status" hidden></span>
 </button>
-<section id="daily" hidden>
-  <div class="section"><h2>오늘 할 일</h2><b id="count"></b></div>
-  <div class="card" id="tasks"></div>
-  <p id="save-note" class="note" hidden>기기 저장이 차단되어 이 화면에서만 기록돼요.</p>
-</section>
 <div class="summary-scroll" id="summary"></div>
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
 <div class="grid" id="tiles"></div>
@@ -141,7 +193,7 @@ const TILES=[
  {name:'📅 일정',desc:'데이트·여행·코디',href:'hatch://space/iljeong',st:'이번 코스 1/2~3'},
  {name:'🧹 정리',desc:'메일·저장 게시물·탈퇴',href:'hatch://space/meil-jeongri',st:'안 읽음 17건'},
  {name:'👛 돈',desc:'가계부',href:'pickle://mini-app?id=2c34f31b-b0b8-4e78-a41a-d7df8c0173b7',st:'자동 기록 정상'},
- {name:'🏋 건강',desc:'식단·운동',href:'pickle://mini-app?id=748e1c36-7ed6-4c56-9c91-2fda6159a659',st:'운동 주 2/3회'},
+ {name:'🏋 건강',desc:'식단·운동',href:'pickle://mini-app?id=748e1c36-7ed6-4c56-9c91-2fda6159a659',st:'운동 0/3회'},
  {name:'💼 일',desc:'QA 공고지원',href:'pickle://mini-app?id=28d89976-90c3-4131-8259-cfcd8ba40b72',st:'공고 45건'},
  {name:'👕 스케줄러',desc:'옷장·할 일',href:'pickle://mini-app?id=45e691e6-985e-4526-b088-4c5e33f23b5e',st:'옷 5벌 동기화'},
 ];
@@ -259,29 +311,34 @@ function show(){
   };
 }
 fetch('data.json').then(r=>r.json()).then(d=>{
-  DATA=d;summaries=d.summaries||[];show();window.__loadTasks();
+  if(d.life){const map={2:0,3:1,4:2,5:3};document.querySelectorAll('#tiles .tile .st').forEach((el,i)=>{if(map[i]!==undefined&&d.life[map[i]])el.textContent=d.life[map[i]].body;});}
+  DATA=d;summaries=d.summaries||[];show();refreshGarden();
 
-}).catch(()=>{window.__loadTasks();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
+}).catch(()=>{refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
 
 (function(){
   document.getElementById('mood-time').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1')
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Asia%2FSeoul&forecast_days=1')
     .then(r=>r.json()).then(d=>{
       const c=d.current,dy=d.daily;
       const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
-      document.getElementById('mood').innerHTML=`<strong>서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||'날씨'} ⌄</strong><br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°`;
-      const now=new Date().getHours();
-      window.__rain='<div style="display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:6px">'
-        +d.hourly.precipitation_probability.slice(now,now+8).map((p,i)=>
-          `<div style="flex:1;text-align:center"><div style="font-size:11px">${p}%</div><div style="height:${Math.max(4,p*.6)}px;background:#4dabf7;border-radius:4px 4px 0 0;margin:2px 0"></div><div style="font-size:11px;opacity:.75">${(now+i)%24}시</div></div>`).join('')
-        +'</div>';
-      document.getElementById('rain').innerHTML='시간별 강수 확률'+window.__rain;
+      const card=document.getElementById('mood');
+      const weather=`<strong>서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||'날씨'}</strong><br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°`;
+      const rain=`<strong>예상 강수량 ${dy.precipitation_sum[0]??'–'} mm</strong><br>강수 확률 최대 ${dy.precipitation_probability_max[0]??'–'}%`;
+      let showRain=false;
+      function render(){
+        card.innerHTML=showRain?rain:weather;
+        card.title=showRain?'날씨 보기':'강수량 보기';
+      }
+      card.disabled=false;
+      card.onclick=()=>{showRain=!showRain;render()};
+      render();
     }).catch(()=>{document.getElementById('mood').textContent='서울 · 날씨 정보 없음';});
 })();
 
-(function garden(){
+const refreshGarden=(function garden(){
   const $=id=>document.getElementById(id);
-  const garden=$('garden'), sea=$('sea'), video=$('otter'), msg=$('pet-msg');
+  const garden=$('garden'), sea=$('sea'), video=$('sea-video'), msg=$('pet-msg');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   for(const side of ['left','right']){
     const kelp=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -299,92 +356,89 @@ fetch('data.json').then(r=>r.json()).then(d=>{
     {speed:1.1,green:1.22,light:1.17,glow:.15,reply:'신난다! 같이 헤엄치자!'},
     {speed:1.35,green:1.44,light:1.25,glow:.24,reply:'우리 정원이 활짝 피었어!'}
   ];
-  let level=0,visible=false,timer,boost,day,items=[],rates='기록을 불러오는 중…';
+  const otter=$('otter');
+  let level=0,visible=false,timer,greeting,day,frame,lastTime,phase=0,lastPraise;
   const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+  function swim(time){
+    phase+=Math.min(64,time-lastTime)*.00062*levels[level].speed;
+    lastTime=time;
+    // Independent horizontal, vertical and bobbing cycles keep the route varied.
+    const x=68*Math.sin(phase);
+    const y=60+19*Math.sin(phase*1.61)+4*Math.sin(phase*4);
+    const tilt=7*Math.cos(phase*1.61)+3*Math.sin(phase*4);
+    otter.style.transform=`translate(calc(72% + ${x}%),${y}%) rotate(${tilt}deg)`;
+    frame=requestAnimationFrame(swim);
+  }
   function playback(){
-    if(!visible||document.hidden||motion.matches){video.pause();return}
+    cancelAnimationFrame(frame);
+    if(!visible||document.hidden||motion.matches){
+      video.pause();
+      if(motion.matches)otter.style.transform='translate(72%,60%)';
+      return;
+    }
+    lastTime=performance.now();
+    frame=requestAnimationFrame(swim);
     video.play().catch(()=>{});
   }
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(garden);
   motion.addEventListener('change',playback);
   function refresh(){
-    const percent=list=>list.length?Math.round(100*list.filter(t=>t.done).length/list.length):null;
-    const format=n=>n===null?'—':n+'%';
-    const total=percent(items);
-    const clean=percent(items.filter(t=>t.clean));
-    const other=percent(items.filter(t=>!t.clean));
-    const pool=[['오늘은 조금 쉬어가도 괜찮아요','천천히 가도 돼요','여기서 기다릴게요'],['조금씩 채워가고 있어요','좋은 흐름이에요','하나씩 해내고 있어요'],['잘하고 있어요!','오늘 멋져요!','정원이 푸릇해졌어요'],['정말 잘했어요!','완벽한 하루예요!','해달이 신났어요!','우리 정원 활짝 피었어요!']][Math.min(3,Math.floor((total||0)/25))];
-    rates=pool[Math.floor(Math.random()*pool.length)];
-    $('count').textContent=items.filter(t=>t.done).length+' / '+items.length;
+    day=today();
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem('life-os.daily'))}catch{}
+    const done=new Set(saved?.day===day && Array.isArray(saved.done)?saved.done:[]);
+    const tasks=DATA.today||[];
+    const completed=tasks.filter(t=>typeof t==='string'?done.has(t):t.done??done.has(t.name));
+    const total=tasks.length?Math.round(100*completed.length/tasks.length):0;
     level=Math.min(3,Math.floor(total/25));
     const stage=levels[level];
-    clearTimeout(boost);
-    video.playbackRate=stage.speed;
-    sea.style.setProperty('--growth',[0,31,52,78][level]+'%');
+    otter.style.setProperty('--beat',(.85/stage.speed)+'s');
+    sea.style.setProperty('--growth',[24,37,54,78][level]+'%');
     for(const key of ['green','light','glow'])sea.style.setProperty('--'+key,stage[key]);
-    $('pet-state').textContent='바다 정원  ·  '+(level+1)+'단계';
-    if(!msg.hidden)message();
+    $('pet-state').textContent='바다 정원 · '+['잔잔한 바다','새 잎이 났어요','푸른 물결','활짝 핀 정원'][level];
   }
   function message(){
+    const pool=[['오늘은 조금 쉬어가도 괜찮아요','천천히 가도 돼요','여기서 기다릴게요'],['조금씩 채워가고 있어요','좋은 흐름이에요','하나씩 해내고 있어요'],['잘하고 있어요!','오늘 멋져요!','정원이 푸릇해졌어요'],['정말 잘했어요!','완벽한 하루예요!','해달이 신났어요!','우리 정원 활짝 피었어요!']][level];
+    const choices=pool.filter(line=>line!==lastPraise);
+    lastPraise=choices[Math.floor(Math.random()*choices.length)];
     msg.hidden=false;
     msg.textContent=levels[level].reply;
     const line=document.createElement('span');
-    line.textContent=rates;
+    line.textContent=lastPraise;
     msg.append(line);
     garden.classList.add('talk');
     clearTimeout(timer);
     timer=setTimeout(()=>{msg.hidden=true;garden.classList.remove('talk')},4800);
   }
   garden.onclick=e=>{
-    playback();
+    refresh();
     message();
+    clearTimeout(greeting);
+    garden.classList.remove('greet');
+    void garden.offsetWidth;
+    garden.classList.add('greet');
+    greeting=setTimeout(()=>garden.classList.remove('greet'),1900);
     if(motion.matches)return;
-    clearTimeout(boost);
-    video.playbackRate=levels[level].speed+.12*(level+1);
-    boost=setTimeout(()=>video.playbackRate=levels[level].speed,600+level*300);
     const rect=garden.getBoundingClientRect();
     const x=e.detail?e.clientX-rect.left:rect.width/2;
     const y=e.detail?e.clientY-rect.top:rect.height*.62;
-    for(let i=0;i<3+level*5;i++){
+    for(let i=0;i<5+level*5;i++){
       const b=document.createElement('i'),size=4+Math.random()*10;
-      b.className='bubble';
-      b.style.cssText='left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;--drift:'+((Math.random()-.5)*(60+level*55))+'px;animation-delay:'+i*25+'ms';
+      b.className=i<2?'ripple':'bubble';
+      if(i<2){
+        b.style.cssText=`left:${x}px;top:${y}px;animation-delay:${i*.24}s`;
+      }else{
+        b.style.cssText='left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;--drift:'+((Math.random()-.5)*(60+level*55))+'px;animation-delay:'+i*25+'ms';
+      }
       garden.append(b);
       b.onanimationend=()=>b.remove();
     }
   };
-  // Keep only today's checks. The feed contains task names without completion flags.
-  function loadTasks(){
-    day=today();
-    let saved;
-    try{saved=JSON.parse(localStorage.getItem('life-os.daily'))}catch{}
-    const tasks=$('tasks');
-    tasks.replaceChildren();
-    items=(DATA.today||[]).map(name=>{
-      const clean=/정리|메일|청소|탈퇴|보관함/.test(name);
-      const task={name,clean,done:saved?.day===day && !!saved.done?.includes(name)};
-      const label=document.createElement('label'),box=document.createElement('input');
-      const title=document.createElement('span'),tag=document.createElement('small');
-      title.textContent=name;
-      tag.textContent=clean?'정리':'수행';
-      box.type='checkbox';box.checked=task.done;
-      box.onchange=()=>{
-        if(day!==today()){loadTasks();return}
-        task.done=box.checked;
-        try{localStorage.setItem('life-os.daily',JSON.stringify({day,done:items.filter(t=>t.done).map(t=>t.name)}))}
-        catch{$('save-note').hidden=false}
-        refresh();
-      };
-      label.append(box,title,tag);tasks.append(label);
-      return task;
-    });
-    $('daily').hidden=!items.length;
-    refresh();
-  }
-  window.__loadTasks=loadTasks;
-  function checkDay(){if(day && day!==today())loadTasks()}
-  document.addEventListener('visibilitychange',()=>{checkDay();playback()});
-  setInterval(checkDay,60000);
+  window.addEventListener('storage',e=>{if(e.key==='life-os.daily'||!e.key)refresh()});
+  document.addEventListener('visibilitychange',()=>{refresh();playback()});
+  setInterval(()=>{if(day!==today())refresh()},60000);
+  refresh();
+  return refresh;
 })();
 function markMission(){
   const b=document.getElementById('mission-btn');
@@ -395,12 +449,6 @@ function doneMission(){
   markMission();
 }
 
-function toggleWeather(){
-  const rain=document.getElementById('rain');
-  if(!window.__rain)return;
-  rain.hidden=!rain.hidden;
-  document.getElementById('mood').setAttribute('aria-expanded',!rain.hidden);
-}
 goTab('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
