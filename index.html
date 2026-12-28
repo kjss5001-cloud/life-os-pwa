@@ -1622,7 +1622,7 @@ const refreshGarden=(function garden(){
     msg.hidden=true;
     if(day!==today())refresh();
     if(tap.part){
-      const gift=habitState().given;
+      const gift=habitState().given||DATA.pet?.shellTest;
       const choice=gift?Math.floor(Math.random()*3):-1;
       if(gift){
         shellDay=day;
