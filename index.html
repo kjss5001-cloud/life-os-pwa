@@ -55,15 +55,56 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
 <div class="grid" id="tiles"></div>
 <div style="display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px">
-  <a class="tile" href="https://kjss5001-cloud.github.io/life-os-pwa/Folktale-01-Latest.pdf" onclick="this.search='?v='+Date.now()">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
+  <a class="tile" href="https://kjss5001-cloud.github.io/life-os-pwa/Folktale-01-Latest.pdf">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
   <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
-<div id="garden" style="margin:18px -14px 0;position:relative;height:190px;overflow:hidden">
-  <div style="position:absolute;inset:0;background:linear-gradient(180deg,#000 0%,rgba(0,0,0,.55) 22%,rgba(20,80,120,.25) 48%,rgba(20,80,120,0) 70%);z-index:2;pointer-events:none"></div>
-  <img src="garden.webp" alt="" style="width:115%;height:100%;object-fit:cover;object-position:center 38%;animation:swim 5s ease-in-out infinite alternate">
-  <div id="pet-state" style="position:absolute;top:8px;right:14px;font-size:12px;color:#cfe8f5;z-index:3"></div>
-  <div id="pet-msg" style="position:absolute;top:30px;left:0;right:0;text-align:center;font-size:13px;color:#eaf6fc;z-index:3"></div>
-  <style>@keyframes swim{from{transform:translate(0,0) scale(1.05)}to{transform:translate(-5%,-4%) scale(1.1)}}</style>
+<div id="garden" style="margin:18px -16px 0;position:relative;height:190px;overflow:hidden;background:linear-gradient(180deg,#000 0%,#0a2a3f 30%,#14557e 62%,#1b7fa8 100%)">
+  <svg viewBox="0 0 400 190" style="width:100%;height:100%;display:block">
+    <defs>
+      <radialGradient id="glow" cx="50%" cy="18%"><stop offset="0%" stop-color="#bfe9ff" stop-opacity=".55"/><stop offset="100%" stop-color="#bfe9ff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b98a5e"/><stop offset="55%" stop-color="#8a5f3a"/><stop offset="100%" stop-color="#654325"/></linearGradient>
+      <linearGradient id="belly" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e8cfa8"/><stop offset="100%" stop-color="#c9a26b"/></linearGradient>
+    </defs>
+    <ellipse cx="200" cy="34" rx="230" ry="70" fill="url(#glow)"/>
+    <path d="M0 52 Q 50 44 100 52 T 200 52 T 300 52 T 400 52" stroke="rgba(255,255,255,.5)" fill="none" stroke-width="2">
+      <animate attributeName="d" dur="4s" repeatCount="indefinite" values="M0 52 Q 50 44 100 52 T 200 52 T 300 52 T 400 52;M0 52 Q 50 60 100 52 T 200 52 T 300 52 T 400 52;M0 52 Q 50 44 100 52 T 200 52 T 300 52 T 400 52"/>
+    </path>
+    <g fill="rgba(255,255,255,.55)">
+      <circle cx="60" cy="160" r="3"><animate attributeName="cy" values="170;70" dur="5s" repeatCount="indefinite"/></circle>
+      <circle cx="330" cy="170" r="4"><animate attributeName="cy" values="180;80" dur="6s" repeatCount="indefinite"/></circle>
+      <circle cx="270" cy="165" r="2.5"><animate attributeName="cy" values="175;90" dur="4.4s" repeatCount="indefinite"/></circle>
+    </g>
+    <g stroke="#2e9e6b" stroke-width="5" fill="none" stroke-linecap="round">
+      <path d="M30 190 Q 22 150 34 122"><animate attributeName="d" dur="3.6s" repeatCount="indefinite" values="M30 190 Q 22 150 34 122;M30 190 Q 40 150 30 122;M30 190 Q 22 150 34 122"/></path>
+      <path d="M58 190 Q 66 158 54 134"><animate attributeName="d" dur="4.2s" repeatCount="indefinite" values="M58 190 Q 66 158 54 134;M58 190 Q 48 158 60 134;M58 190 Q 66 158 54 134"/></path>
+      <path d="M352 190 Q 344 152 358 126"><animate attributeName="d" dur="3.9s" repeatCount="indefinite" values="M352 190 Q 344 152 358 126;M352 190 Q 362 152 350 126;M352 190 Q 344 152 358 126"/></path>
+      <path d="M378 190 Q 386 160 374 140"><animate attributeName="d" dur="4.6s" repeatCount="indefinite" values="M378 190 Q 386 160 374 140;M378 190 Q 368 160 380 140;M378 190 Q 386 160 374 140"/></path>
+    </g>
+    <g>
+      <animateTransform attributeName="transform" type="translate" dur="7s" repeatCount="indefinite" values="-38 0;38 -6;-38 0"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" dur="3.4s" repeatCount="indefinite" values="-3 200 105;3 200 105;-3 200 105"/>
+        <path d="M128 118 Q 92 132 74 112 Q 104 104 130 104 Z" fill="url(#fur)"/>
+        <ellipse cx="198" cy="112" rx="76" ry="34" fill="url(#fur)"/>
+        <ellipse cx="204" cy="106" rx="56" ry="24" fill="url(#belly)"/>
+        <ellipse cx="252" cy="128" rx="26" ry="11" fill="url(#fur)" transform="rotate(24 252 128)"/>
+        <ellipse cx="150" cy="130" rx="24" ry="10" fill="url(#fur)" transform="rotate(-18 150 130)"/>
+        <circle cx="272" cy="92" r="30" fill="url(#fur)"/>
+        <circle cx="250" cy="70" r="10" fill="url(#fur)"/><circle cx="250" cy="70" r="5" fill="#e8cfa8"/>
+        <ellipse cx="282" cy="102" rx="17" ry="13" fill="#f0dcbc"/>
+        <ellipse cx="292" cy="94" rx="7" ry="5" fill="#3a2417"/>
+        <path d="M292 99 Q 290 106 284 107 M292 99 Q 294 106 300 107" stroke="#3a2417" fill="none" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="266" cy="86" r="4.5" fill="#241408"/>
+        <circle cx="267.5" cy="84.5" r="1.6" fill="#fff"/>
+        <ellipse cx="252" cy="100" rx="8" ry="5" fill="rgba(255,150,170,.55)"/>
+        <ellipse cx="226" cy="92" rx="15" ry="9" fill="url(#fur)" transform="rotate(-32 226 92)"/>
+        <ellipse cx="244" cy="88" rx="15" ry="9" fill="url(#fur)" transform="rotate(28 244 88)"/>
+      </g>
+    </g>
+  </svg>
+  <div id="pet-state" style="position:absolute;top:8px;right:14px;font-size:12px;color:#cfe8f5"></div>
+  <div id="pet-msg" style="position:absolute;top:30px;left:0;right:0;text-align:center;font-size:13px;color:#eaf6fc"></div>
+</div>
 </div>
 
 <div id="view-detail" class="hidden">
@@ -209,8 +250,7 @@ fetch('data.json').then(r=>r.json()).then(d=>{
     }).catch(()=>{document.getElementById('mood-body').textContent='날씨를 불러오지 못했어요.';});
   window.__setPet=function(p){
     document.getElementById('pet-state').textContent=p?p.label:'';
-    const img=document.querySelector('#garden img');
-    if(p&&p.mood==='down'){img.style.filter='grayscale(.55) brightness(.8)';img.style.animationDuration='26s';}
+    if(p&&p.mood==='down'){document.querySelector('#garden svg').style.filter='grayscale(.55) brightness(.8)';}
   };
   document.getElementById('garden').onclick=function(){
     const el=document.getElementById('pet-msg');
