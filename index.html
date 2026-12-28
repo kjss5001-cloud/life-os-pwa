@@ -59,7 +59,7 @@ h2{font-size:19px;margin:22px 0 12px}
 #garden::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 65% 50% at 50% 55%,#17627880,transparent)}
 .summary-scroll{position:relative;margin-top:clamp(-42px,-7vw,-22px);background:radial-gradient(ellipse 66% 85% at 50% 0,#19777666,transparent)}
 @media(min-width:601px){
-  #sea{--sides:linear-gradient(90deg,transparent,#000 10% 90%,transparent);-webkit-mask-image:var(--sides);mask-image:var(--sides)}
+  #reef{--sides:linear-gradient(90deg,transparent,#000 10% 90%,transparent);-webkit-mask-image:var(--sides);mask-image:var(--sides)}
 }
 #reef,#otter{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #reef{filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
@@ -163,10 +163,10 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .status svg,.clock svg{width:17px;height:17px}
 .status.ok{color:var(--mint)}
 .status.warn{color:#ffca93}
-#homeRun{margin:0 0 12px;padding:12px 14px;background:#10283a;border:1px solid #79edcf33;border-radius:16px;color:#e5f5fa;min-height:46px}
+#homeRun{margin:10px 0 0;padding:12px 14px;background:#10283a;border:1px solid #79edcf33;border-radius:16px;color:#e5f5fa;min-height:46px}
 #homeRun[hidden]{display:none}
 #homeRun svg{flex:none;color:var(--mint);width:17px}
-#homeRun span{min-width:0;color:var(--muted)}
+#homeRun span{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;color:var(--muted)}
 .review{margin-top:16px;padding-bottom:4px}
 .review .note{margin:6px 0 12px}
 .review .run{grid-template-columns:1fr auto}
@@ -181,8 +181,6 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 #tiles .tile:after{content:'↗';position:absolute;top:12px;right:12px;color:var(--muted);font-size:13px}
 #tiles .tile:nth-child(n+3){background:#132339}
 #tiles .tile:nth-child(n+3) svg{color:#aecaff}
-.sectionTitle{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin:18px 0 10px}
-.sectionTitle small{font-size:11px;color:var(--muted);font-weight:500}
 #tiles .st{margin-top:5px;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #tiles time{display:block;margin-top:6px;font-size:11px;font-weight:400;color:var(--muted)}
 .interlude:not(.life) .filters{margin:12px 0 0}
@@ -193,8 +191,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .filters button,.linkBtn{border:1px solid var(--line);border-radius:14px;background:#ffffff06;color:var(--muted);padding:9px 12px;font-size:13px;min-height:40px}
 .filters [aria-pressed=true],.linkBtn[aria-pressed=true]{color:var(--mint);background:#63f6d315;border-color:#63f6d344}
 .linkBtn{color:var(--mint);margin-top:10px}
-.life-links .detailLink{min-width:0;margin:0;padding:11px 13px}
-.life-links small{margin-top:3px}
+.life-links .detailLink{min-width:0;margin:0;padding-inline:13px}
 .interlude.life{--accent:var(--mint);padding:12px;background:linear-gradient(145deg,#15364a,#102036 72%)}
 .life .shell-row{flex-wrap:wrap;margin:7px 0 0;padding-top:8px;border-top:1px solid var(--line)}
 @media(max-width:360px){
@@ -236,13 +233,12 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 </button>
 <div class="summary-scroll" id="summary"></div>
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
-<h2 class="sectionTitle">현황 <small>공간 2 · 미니앱 4</small></h2>
 <div class="grid" id="tiles"></div>
-<button class="nextRun" id="homeRun" hidden onclick="goTab('auto')"></button>
 <div id="actions">
   <a id="report" class="tile" href="https://kjss5001-cloud.github.io/life-os-pwa/Folktale-01-Latest.pdf"><span>게임 개발 보고서</span><small>Folktale-01-Latest.pdf</small></a>
   <button id="reels" class="tile" disabled><span>릴스 자동화</span><small>미구현</small></button>
 </div>
+<button class="nextRun" id="homeRun" hidden onclick="goTab('auto')"></button>
 </div>
 
 <div id="view-detail" class="hidden">
@@ -925,19 +921,46 @@ const refreshGarden=(function garden(){
     active=from==='idle'?null:from;
     queue.shell=true;
   }
-  // Play the filmed turn in source order. Stage four rolls into its stroke.
-  let route,phase,anchor;
+  // Some embedded WebPs have missing pixels inside the silhouette.
+  // Use the intact front turn in both directions for those takes.
+  function swimClips(source){
+    const result={...source};
+    const stroke=(ids,mirror)=>ids.map((id,i)=>[id,i/(ids.length-1),mirror]);
+    if(level===0||level===2){
+      const sand=level===0;
+      const out=source.swim.slice(0,sand?7:6).map(([id])=>id);
+      const back=sand?[218,217,216,215]:[229,228,227,226,225,224];
+      const turn=sand?[239,238,237,236,235,225,224,223,222,221,220,219]:
+                       [239,238,237,236,235,234,233,232,231,230];
+      const roundTrip=ids=>[...ids,...ids.slice(0,-1).reverse()];
+      result.swim=stroke(roundTrip(out),0);
+      result.leftSwim=stroke(roundTrip(back),1);
+      result.turn=result.moveTurn=turn.map(id=>[id,0,0]);
+      result.returnTurn=result.moveTurnBack=[...turn].reverse().map(id=>[id,0,1]);
+      result.settleRight=result.swim.slice(-1);
+      result.settleLeft=result.leftSwim.slice(-1);
+    }else if(level===3){
+      // Frame 139 has a transparent hole through the torso.
+      result.leftSwim=stroke(source.leftSwim.slice(1).map(([id])=>id),1);
+      result.settleLeft=source.settleLeft.filter(([id])=>id!==139);
+    }
+    return result;
+  }
+  let route,phase,anchor,turnIds;
   function makeRoute(){
     const lead=level===3?clips.down.filter(([id])=>id<128):[];
-    // The first four frames of stage two start mid-dive, tail raised.
     const outward=[...lead,...clips.swim.slice(level===1?4:0)];
     const loop=[...outward,...clips.moveTurn,...clips.leftSwim,...clips.moveTurnBack];
-    const right=outward.length+clips.moveTurn.length/2;
-    const leftEdge=loop.length-clips.moveTurnBack.length/2;
+    // Hold the center through each pivot. Ease between the two fixed points.
+    const [rightPose,leftPose]=[[224,224],[137,149],[234,234],[137,147]][level];
+    const right=outward.length+clips.moveTurn.findIndex(([id])=>id===rightPose);
+    const leftEdge=outward.length+clips.moveTurn.length+clips.leftSwim.length+clips.moveTurnBack.findIndex(([id])=>id===leftPose);
     return loop.map(([id],i)=>{
       const n=i<right?i+loop.length:i;
-      const t=n<leftEdge?(n-right)/(leftEdge-right):(n-leftEdge)/(loop.length+right-leftEdge);
-      const wave=Math.PI*(t+(n<leftEdge?0:1));
+      const inbound=n<leftEdge;
+      const start=inbound?right:leftEdge,end=inbound?leftEdge:loop.length+right;
+      const t=Math.max(0,Math.min(1,(n-start-2)/(end-start-4)));
+      const wave=Math.PI*(t+(inbound?0:1));
       return [id,427+198*Math.cos(wave),235+34*Math.sin(wave+.45)];
     });
   }
@@ -945,11 +968,13 @@ const refreshGarden=(function garden(){
     if(!phase){
       // Ease back onto the loop from wherever the last interaction ended.
       const nearEdge=left?x<314:x>540;
-      const i=nearEdge?route.findIndex(([,u])=>u>=592):0;
-      phase={i,start:i,x,y};
+      const i=nearEdge?route.findIndex(([,u])=>u>=625):0;
+      phase={i,start:i,x,y,nearEdge};
     }
     const [id,u,v]=route[phase.i%route.length];
-    const t=Math.min(1,(phase.i-phase.start)/6),join=t*t*(3-2*t);
+    // When resuming at the edge, finish turning at the tapped position.
+    const delay=phase.nearEdge?4:0;
+    const t=Math.min(1,Math.max(0,phase.i-phase.start-delay)/6),join=t*t*(3-2*t);
     x=phase.x+(427+(left?-1:1)*(u-427)-phase.x)*join;
     y=phase.y+(v-phase.y)*join;
     queue.push([id,left,x,y]);
@@ -1037,13 +1062,15 @@ const refreshGarden=(function garden(){
       const t=Math.min(1,elapsed/duration);
       if(poses[next[0]][4].naturalWidth){
         const mix=(a,b)=>a+(b-a)*t;
-        const follow=1-Math.exp(-dt/85);
+        const turning=turnIds.has(anchor[0])||turnIds.has(next[0]);
+        const hold=turning&&anchor[2]===next[2]&&anchor[3]===next[3];
+        const follow=hold?0:1-Math.exp(-dt/85);
         const px=current.px+(mix(anchor[2],next[2])-current.px)*follow;
         const py=current.py+(mix(anchor[3],next[3])-current.py)*follow;
         const [a,b]=axis(anchor),[c,d]=axis(next);
         const delta=Math.atan2(a*d-b*c,a*c+b*d);
         const confidence=Math.min(1,Math.hypot(a,b)/175,Math.hypot(c,d)/175);
-        const angle=.14*Math.tanh(delta/.14)*confidence;
+        const angle=turning?0:.14*Math.tanh(delta/.14)*confidence;
         // Blend aligned poses with complementary alpha on the transparent canvas.
         const u=Math.max(0,Math.min(1,(t-.18)/.64)),blend=u*u*(3-2*u);
         const shell=anchor[4]!=null&&next[4]!=null?mix(anchor[4],next[4]):undefined;
@@ -1126,12 +1153,13 @@ const refreshGarden=(function garden(){
     const next=Number.isInteger(configured)&&configured>=1&&configured<=4?configured-1:0;
     if(level===next&&(!shellDay||shellDay===day))return;
     shellDay=null;
-    level=next;stage=levels[level];clips=cuts[level];
+    level=next;stage=levels[level];clips=swimClips(cuts[level]);
     $('pet-state').textContent=stage.name;
     $('hint').textContent=stage.hint;
     clearTimeout(timer);msg.hidden=true;
     press=current=waiting=active=previous=null;
     queue=[];seaIndex=0;left=false;x=427;y=232;
+    turnIds=new Set([...clips.turn,...clips.returnTurn,...clips.moveTurn,...clips.moveTurnBack].map(([id])=>id));
     phase=anchor=null;route=makeRoute();
     const [waterData,animalData]=footage[level];
     seaFrames=waterData.map(decode);
