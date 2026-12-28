@@ -191,7 +191,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .filters button,.linkBtn{border:1px solid var(--line);border-radius:14px;background:#ffffff06;color:var(--muted);padding:9px 12px;font-size:13px;min-height:40px}
 .filters [aria-pressed=true],.linkBtn[aria-pressed=true]{color:var(--mint);background:#63f6d315;border-color:#63f6d344}
 .linkBtn{color:var(--mint);margin-top:10px}
-#dcontent>.nextRun{min-height:44px;margin-bottom:10px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+#dcontent>.nextRun{min-height:44px;margin-bottom:24px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
 #dcontent>.nextRun>*{pointer-events:none}
 .life-links .detailLink{padding-block:16px}
 .life-links .st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -399,7 +399,7 @@ function renderDetail(id,c,filter){
   button.type='button';
   button.className='nextRun linkBtn';
   button.onclick=()=>goTab('auto',id);
-  c.querySelector('.who').after(button);
+  c.append(button);
   button.refresh=()=>{
     const next=nextRun(related);
     button.innerHTML='자동화 현황'+(next?`<strong>${next.label}</strong><span>다음 실행 · ${escapeText(next.name)}</span>`:related.length?`<span>관련 자동화 ${related.length}개</span>`:'');
