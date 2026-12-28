@@ -194,8 +194,30 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 #tiles .tile{min-width:0;padding:13px}
 #tiles small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-#tiles .tile:after{content:'›';position:absolute;top:12px;right:14px;color:var(--muted)}
-#tiles button{position:relative}
+#tiles .tile{position:relative;background:linear-gradient(125deg,#163346,#102235)}
+#tiles .tile:after{content:'↗';position:absolute;top:12px;right:12px;color:var(--muted);font-size:13px}
+#tiles .tile:nth-child(n+3){background:#132339}
+#tiles .tile:nth-child(n+3) svg{color:#aecaff}
+.sectionTitle{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin:18px 0 10px}
+.sectionTitle small{font-size:11px;color:var(--muted);font-weight:500}
+.agenda{--accent:var(--mint);padding:12px 14px;background:linear-gradient(145deg,#143646,#101e32)}
+.agenda .taskHead{margin:2px 0 9px}
+.todo{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)}
+.todo button{border:0;background:none;color:var(--muted);min-height:44px}
+.todo .tick{flex:1;display:flex;gap:10px;align-items:center;text-align:left;padding:8px 0;color:white;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.tick i{width:21px;height:21px;border-radius:8px;border:1px solid #83b5c6;flex:none}
+.tick svg{width:17px;height:17px;stroke-width:2.5}
+.tick[aria-pressed=true] i{background:var(--mint);color:#092338;border-color:transparent;text-align:center}
+.tick[aria-pressed=true] span{text-decoration:line-through;color:var(--muted)}
+.todo small{color:var(--mint);white-space:nowrap;font-size:11px}
+.catchDay::-webkit-details-marker{display:none}
+.catchDay{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:#ffd499}
+.catchDay span{margin-left:auto;letter-spacing:1px}
+.addTask{display:flex;gap:6px;margin-top:6px}
+.addTask input{margin:0;min-width:0}
+.addTask button{margin:0;white-space:nowrap}
+.interlude .route{overflow-wrap:anywhere}
+#dcontent .who>span+span{flex:none}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .filters button,.linkBtn{border:1px solid var(--line);border-radius:14px;background:#ffffff06;color:var(--muted);padding:9px 12px;font-size:13px;min-height:40px}
 .filters [aria-pressed=true],.linkBtn[aria-pressed=true]{color:var(--mint);background:#63f6d315;border-color:#63f6d344}
@@ -218,10 +240,13 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   <span id="pet-state">바다 정원</span><span id="hint">해달을 눌러 보세요</span>
   <span id="pet-msg" role="status" hidden></span>
 </button>
+<div id="todayList"></div>
+<h2 class="sectionTitle">바로가기 <small>공간 2 · 미니앱 4</small></h2>
+<div class="grid" id="tiles"></div>
+<h2 class="sectionTitle">오늘의 브리핑</h2>
+<button class="nextRun" id="homeRun" hidden onclick="goTab('auto')"></button>
 <div class="summary-scroll" id="summary"></div>
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
-<button class="nextRun" id="homeRun" hidden onclick="goTab('auto')"></button>
-<div class="grid" id="tiles"></div>
 <div id="actions">
   <a id="report" class="tile" href="https://kjss5001-cloud.github.io/life-os-pwa/Folktale-01-Latest.pdf"><span>게임 개발 보고서</span><small>Folktale-01-Latest.pdf</small></a>
   <button id="reels" class="tile" disabled><span>릴스 자동화</span><small>미구현</small></button>
@@ -239,12 +264,12 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <script>
 const ENDPOINT='https://formsubmit.co/ajax/kjss5001@gmail.com';
 const TILES=[
- {name:'📅 일정',desc:'데이트·여행·코디',href:'hatch://space/iljeong',st:'이번 코스 1/2~3'},
- {name:'🧹 정리',desc:'메일·저장 게시물·탈퇴',href:'hatch://space/meil-jeongri',st:'안 읽음 17건'},
- {name:'👛 돈',desc:'가계부',href:'pickle://mini-app?id=2c34f31b-b0b8-4e78-a41a-d7df8c0173b7',st:'자동 기록 정상'},
- {name:'🏋 건강',desc:'식단·운동',href:'pickle://mini-app?id=748e1c36-7ed6-4c56-9c91-2fda6159a659',st:'운동 0/3회'},
- {name:'💼 일',desc:'QA 공고지원',href:'pickle://mini-app?id=28d89976-90c3-4131-8259-cfcd8ba40b72',st:'공고 45건'},
- {name:'👕 스케줄러',desc:'옷장·할 일',href:'pickle://mini-app?id=45e691e6-985e-4526-b088-4c5e33f23b5e',st:'옷 5벌 동기화'},
+ {name:'📅 일정',desc:'데이트·여행·코디',href:'hatch://space/iljeong'},
+ {name:'🧹 정리',desc:'메일·저장 게시물·탈퇴',href:'hatch://space/meil-jeongri'},
+ {name:'👛 돈',desc:'가계부',href:'pickle://mini-app?id=2c34f31b-b0b8-4e78-a41a-d7df8c0173b7'},
+ {name:'🏋 건강',desc:'식단·운동',href:'pickle://mini-app?id=748e1c36-7ed6-4c56-9c91-2fda6159a659'},
+ {name:'💼 일',desc:'QA 공고지원',href:'pickle://mini-app?id=28d89976-90c3-4131-8259-cfcd8ba40b72'},
+ {name:'👕 스케줄러',desc:'옷장·할 일',href:'pickle://mini-app?id=45e691e6-985e-4526-b088-4c5e33f23b5e'},
 ];
 const TABS=[
  {id:'home',icon:'🏠',name:'오늘'},
@@ -309,9 +334,23 @@ function renderDetail(id,c){
   panel.append(activity);
   if(schedule)mountCourse(activity);
   else mountCleanup(activity);
-  activity.insertAdjacentHTML('afterend',schedule
-    ? '<button class="route" onclick="goTab(&quot;life&quot;)">생활에서 이 코스 옷차림 챙기기</button>'
-    : '<button class="route" onclick="goTab(&quot;schedule&quot;)">저장해 둔 곳과 어울리는 코스 찾기</button>');
+  const place=readPanel('life-os.place')||'';
+  if(schedule){
+    activity.insertAdjacentHTML('afterend',`
+      <button class="route" id="wardrobe">생활에서 이 코스 옷차림 챙기기</button>
+      <button class="route" onclick="goTab('cleanup')">${place?'정리에서 찾은 곳 · '+escapeText(place):'정리에서 가고 싶은 곳 적기'}</button>`);
+    panel.querySelector('#wardrobe').onclick=()=>{
+      savePanel('life-os.habits',{...habitState(),index:3});
+      goTab('life');
+    };
+  }else{
+    activity.insertAdjacentHTML('afterend',`<label for="placeNote">저장 글에서 찾은 곳 · 이 기기에 자동 저장</label>
+      <input id="placeNote" maxlength="80" placeholder="가게 이름이나 동네">
+      <button class="route" id="placeRoute" onclick="goTab('schedule')">일정에서 후보와 코스 함께 보기</button>`);
+    const note=panel.querySelector('#placeNote');
+    note.value=place;
+    note.oninput=()=>savePanel('life-os.place',note.value.trim());
+  }
   const related=(automationItems()||[]).filter(item=>runMatches(id,item));
   if(related.length){
     const button=document.createElement('button');
@@ -327,8 +366,7 @@ function renderDetail(id,c){
 }
 function dailyState(){
   const day=seoulDay();
-  let saved;
-  try{saved=JSON.parse(localStorage.getItem('life-os.daily'))}catch{}
+  let saved=readPanel('life-os.daily');
   if(saved?.day!==day)saved={};
   return {day,done:Array.isArray(saved.done)?saved.done:[],
     extra:Array.isArray(saved.extra)?saved.extra:[],stars:Array.isArray(saved.stars)?saved.stars:[]};
@@ -336,7 +374,7 @@ function dailyState(){
 function dailyTasks(state){
   const base=(DATA.today||[]).map(t=>typeof t==='string'?{name:t}:t);
   return [...base,...state.extra].map(t=>{
-    const key=t.tab?'local:'+t.id:t.name;
+    const key=t.id!=null?'local:'+t.id:t.name;
     return {...t,key,complete:t.done??state.done.includes(key),star:state.stars.includes(key)};
   });
 }
@@ -496,8 +534,9 @@ function habitState(){
 function mountLife(box){
   const state=habitState(),i=state.index,done=state.done.includes(i);
   const [,place,,,look]=courses[courseIndex()];
-  box.innerHTML=`<header><h3>하루 한 가지</h3><span>오늘 ${state.done.length} / 4</span></header>
+  box.innerHTML=`<header><h3>생활 체크</h3><span>오늘 ${state.done.length} / 4</span></header>
     <div class="tracks">${habits.map((_,j)=>`<i class="${state.done.includes(j)?'filled':''}"></i>`).join('')}</div>
+    <div class="filters">${habits.map(([name],j)=>`<button data-habit="${j}" aria-pressed="${i===j}">${name}${state.done.includes(j)?' ✓':''}</button>`).join('')}</div>
     <a class="jump" href="${DATA.life?.[i]?.href||TILES[i+2].href}">${icon(['money','health','job','shirt'][i])}${habits[i][1]}</a>
     <footer><button>다른 일 보기</button><button aria-pressed="${done}">${done?'완료 취소':'해냈어요 ✓'}</button></footer>
     <button class="route" onclick="goTab('schedule')">${place} · ${look}</button>
@@ -507,27 +546,74 @@ function mountLife(box){
     if(state.day===seoulDay())savePanel('life-os.habits',state);
     mountLife(box);
   }
-  draw.onclick=()=>{state.index=(i+1)%habits.length;update()};
+  box.querySelectorAll('[data-habit]').forEach(b=>b.onclick=()=>{state.index=Number(b.dataset.habit);update()});
+  draw.onclick=()=>{
+    const next=[1,2,3].map(n=>(i+n)%habits.length).find(n=>!state.done.includes(n));
+    state.index=next??(i+1)%habits.length;
+    update();
+  };
   check.onclick=()=>{
     state.done=done?state.done.filter(n=>n!==i):[...state.done,i];
     update();
   };
 }
-function focusProject(){
-  const saved=readPanel('life-os.focus');
-  return DATA.projects?.find(p=>p.name===saved);
+const tileIcons=['schedule','cleanup','money','health','job','shirt'];
+document.getElementById('tiles').innerHTML=TILES.map((t,i)=>
+  `<a class="tile" href="${t.href}">${icon(tileIcons[i])}${plainName(t.name)}<small>${t.desc}</small></a>`).join('');
+
+function taskTopic(task){
+  return task.tab||['schedule','cleanup','life'].find(id=>runTopics[id].test(task.name));
+}
+function shellScore(){
+  const cleanup=readPanel('life-os.cleanup');
+  const completed=new Set(dailyTasks(dailyState()).filter(t=>t.complete).map(taskTopic));
+  const goals=[
+    ['일정',completed.has('schedule')],
+    ['정리',(cleanup?.day===seoulDay()&&cleanup.done?.length)||completed.has('cleanup')],
+    ['생활',habitState().done.length||completed.has('life')]
+  ];
+  const n=goals.filter(([,done])=>done).length;
+  return `<details><summary class="catchDay">🐚 ${n===3?'해달의 조개 수집 완료!':'오늘의 조개 '+n+' / 3 ⌄'}<span>${goals.map(([label,done])=>`<b style="color:${done?'#ffd499':'var(--muted)'}">${done?'●':'○'}${label}</b>`).join(' ')}</span></summary><div class="note">일정·정리·생활에서 할 일을 하나씩 마치면 조개를 모아요. 정리 빙고와 생활 체크도 인정돼요. 서울 시간 자정에 다시 시작해요.</div></details>`;
+}
+function mountTasks(box,topic=''){
+  const state=dailyState(),tasks=dailyTasks(state).filter(t=>!topic||taskTopic(t)===topic);
+  if(!topic&&!tasks.length){box.innerHTML=DATA.today||DATA.failed?shellScore():'';return}
+  box.innerHTML=`<section class="card agenda">
+    <div class="taskHead">오늘 할 일<b>${tasks.filter(t=>t.complete).length} / ${tasks.length} 완료</b></div>
+    ${tasks.map((t,i)=>`<div class="todo">
+      <button class="tick" data-check="${i}" aria-pressed="${t.complete}" ${t.done!=null?'disabled':''}><i>${t.complete?icon('check'):''}</i><span>${escapeText(t.name)}</span></button>
+      ${!topic?`<small>${TABS.find(tab=>tab.id===taskTopic(t))?.name||''}</small>`:''}
+      ${t.id!=null&&state.extra.some(e=>e.id===t.id)?`<button data-remove="${i}" aria-label="할 일 삭제">×</button>`:''}</div>`).join('')}
+    ${topic?`<form class="addTask"><input required maxlength="90" aria-label="오늘 할 일" placeholder="${TABS.find(t=>t.id===topic).name} 할 일 적기"><button class="linkBtn">오늘에 추가</button></form>`:shellScore()}
+    </section>`;
+  function change(fn){
+    const latest=dailyState();
+    if(latest.day===state.day){fn(latest);savePanel('life-os.daily',latest)}
+    const pending=box.querySelector("input")?.value;
+    mountTasks(box,topic);
+    if(pending)box.querySelector("input").value=pending;
+    if(topic)dashboard();
+    refreshGarden();
+  }
+  box.querySelectorAll('[data-check]').forEach(b=>b.onclick=()=>change(d=>{
+    const {key}=tasks[b.dataset.check];
+    d.done=d.done.includes(key)?d.done.filter(k=>k!==key):[...d.done,key];
+  }));
+  box.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>change(d=>{
+    const {id,key}=tasks[b.dataset.remove];
+    d.extra=d.extra.filter(t=>t.id!==id);
+    d.done=d.done.filter(k=>k!==key);
+  }));
+  if(topic)box.querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    const name=box.querySelector('input').value.trim();
+    if(!name)return;
+    e.target.reset();
+    change(d=>d.extra.push({id:Date.now(),tab:topic,name}));
+  };
 }
 function dashboard(){
-  const course=readPanel('life-os.course'),cleanup=readPanel('life-os.cleanup'),habit=habitState(),project=focusProject();
-  const count=cleanup?.day===seoulDay()&&Array.isArray(cleanup.done)?cleanup.done.length:0;
-  const rows=[
-    ['schedule',courses[courseIndex()][1],course?.pinned?'고정한 코스':'오늘의 코스 뽑기'],
-    ['cleanup',count===3?'세 칸 완성 ★':['저장 글','메일','사이트'].filter((_,i)=>!count||!cleanup.done.includes(sections.cleanup[i][0])).join(' · '),'정리 빙고 '+count+' / 3'],
-    ['life',habits[habit.index][1],habit.done.length?'오늘 '+habit.done.length+'개 완료':'하루 한 가지'],
-    ['req',project?.next||'다음 작업을 골라요',project?plainName(project.name):'집중할 프로젝트']
-  ];
-  document.getElementById('tiles').innerHTML=rows.map(([id,text,label])=>
-    `<button class="tile" onclick="goTab('${id}')">${icon(id)}${TABS.find(t=>t.id===id).name}<small>${escapeText(text)}</small><span class="st">${escapeText(label)}</span></button>`).join('');
+  mountTasks(document.getElementById('todayList'));
 }
 const runTopics={schedule:/데이트|코디|여행|항공|도쿄|숙소|일정/,cleanup:/메일|탈퇴|사이트|게시물|보관함/,life:/가계부|식단|운동|옷장|공고|루틴|스케줄러/,req:/게임|Life OS|업로드/};
 const runMatches=(id,item)=>!id||runTopics[id].test(item.name);
@@ -568,12 +654,11 @@ function renderRuns(c,filter=''){
   c.insertAdjacentHTML('afterbegin',`<div class="filters">${filters.map(([id,name])=>`<button aria-pressed="${id===filter}" data-topic="${id}">${name}</button>`).join('')}</div>`);
   c.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>renderRuns(c,b.dataset.topic));
   if(filter)c.querySelector('.upcoming').insertAdjacentHTML('afterend',`<button class="linkBtn" onclick="goTab('${filter}')">${TABS.find(t=>t.id===filter).name} 현황 보기 ›</button>`);
-  const review=items.filter(item=>item.state!=='정상').sort((a,b)=>Number(a.state==='미확인')-Number(b.state==='미확인'));
-  c.insertAdjacentHTML('beforeend',`<section class="card review">
-    <div class="taskHead">실행 상태 점검<b>${review.length}개</b></div>
-    <div class="note">${unknown?'미확인은 실행 상태 정보가 없는 항목이에요.':warn?'아래 항목의 실행 상태를 확인해 주세요.':'모든 자동화가 정상이에요.'}</div>
-    ${review.map(r=>`<div class="run"><div><strong>${escapeText(r.name)}</strong><small>${escapeText(r.when)}</small></div>${statusBadge(r.state)}</div>`).join('')}
-    </section>`);
+  const reviewRows=rows=>rows.map(r=>`<div class="run"><div><strong>${escapeText(r.name)}</strong><small>${escapeText(r.when)}</small></div>${statusBadge(r.state)}</div>`).join('');
+  if(warn)c.querySelector('.upcoming').closest('section').insertAdjacentHTML('afterend',
+    `<section class="card review"><div class="taskHead">확인 필요<b>${warn}개</b></div>${reviewRows(items.filter(r=>!['정상','미확인'].includes(r.state)))}</section>`);
+  if(unknown)c.insertAdjacentHTML('beforeend',`<details class="card runs review"><summary class="period">미확인<b>${unknown}개</b></summary>
+    <div class="note">실행 상태 정보가 없는 자동화예요.</div>${reviewRows(items.filter(r=>r.state==='미확인'))}</details>`);
   for(const group of c.querySelectorAll('.runs')){
     group.ontoggle=()=>{
       if(group.open)group.querySelector('summary').scrollIntoView({block:'start'});
@@ -615,28 +700,36 @@ function goTab(id,filter=''){
     const rows=(DATA.projects||[]).map((p,i)=>
       `<div class="card"><div class="who"><span>${icon('req')}${escapeText(plainName(p.name))}</span><span>${escapeText(p.owner)}</span></div>
        <div class="body">${escapeText(p.stage)}<strong>다음 · ${escapeText(p.next)}</strong>${p.blocked&&p.blocked!=='없음'?'대기 사유 · '+escapeText(p.blocked):''}</div>
-       <button class="linkBtn" data-focus="${i}" aria-pressed="${p===focusProject()}"></button>
+       <button class="linkBtn" data-request="${i}">다음 작업으로 지시 작성</button>
        ${p.name.includes('게임')?'<button class="linkBtn" onclick="document.getElementById(&quot;report&quot;).click()">보고서 보기 ›</button>':''}</div>`).join('');
     c.innerHTML=rows+`<button class="linkBtn" style="margin:0 0 16px" onclick="goTab('auto','req')">프로젝트 자동화 확인</button>
     <div class="card"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
       <label>내용</label><textarea id="reqtext" rows="3" placeholder="무엇을 해 드릴까요?"></textarea>
       <button class="btn" onclick="sendRequest()">지시 보내기</button>
-      <div class="note">보내면 담당이 받아서 진행해요.</div></div>`;
-    const buttons=c.querySelectorAll('[data-focus]');
-    function sync(){
-      buttons.forEach(b=>{
-        const active=DATA.projects[b.dataset.focus]===focusProject();
-        b.setAttribute('aria-pressed',String(active));
-        b.textContent=active?'★ 고정 해제':'☆ 오늘에 고정';
-      });
+      <div class="note">초안은 이 기기에 저장돼요. 담당과 내용을 확인한 뒤 보내세요.</div></div>`;
+    const who=c.querySelector('#who2'),memo=c.querySelector('#reqtext');
+    for(const owner of new Set((DATA.projects||[]).map(p=>p.owner))){
+      if(owner&&![...who.options].some(o=>o.value===owner))who.add(new Option(owner,owner));
     }
-    buttons.forEach(b=>b.onclick=()=>{
-      const p=DATA.projects[b.dataset.focus];
-      savePanel('life-os.focus',p===focusProject()?null:p.name);
-      sync();
+    const draft=readPanel('life-os.draft');
+    if(draft){memo.value=draft.text;who.value=draft.owner}
+    memo.oninput=who.onchange=()=>savePanel('life-os.draft',{owner:who.value,text:memo.value});
+    c.querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>{
+      const p=DATA.projects[b.dataset.request];
+      const line=`[${plainName(p.name)}] ${p.next}`;
+      if(!memo.value.trim())who.value=p.owner;
+      if(!who.value)who.value='모두';
+      if(!memo.value.includes(line))memo.value+=(memo.value?'\n':'')+line;
+      memo.oninput();
+      memo.focus();
+      memo.scrollIntoView({block:'center'});
     });
-    sync();
+  }
+  if(sections[id]||id==='life'){
+    const list=document.createElement('div');
+    c.querySelector('.interlude').before(list);
+    mountTasks(list,id);
   }
   window.scrollTo(0,0);
 }
@@ -645,7 +738,9 @@ async function sendReq(text){
   try{
     const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>({}));
-    alert(j.success==='true'||j.success===true?'보냈어요.':'전송 결과를 확인해 주세요.');
+    const ok=r.ok&&(j.success==='true'||j.success===true);
+    alert(ok?'보냈어요.':'전송 결과를 확인해 주세요.');
+    return ok;
   }catch(e){alert('전송에 실패했어요.');}
 }
 function sendSettings(){
@@ -654,11 +749,19 @@ function sendSettings(){
   if(!b&&!t){alert('입력해 주세요.');return;}
   sendReq(`데이트 설정 변경: 예산 ${b||'유지'}, 취향 ${t||'유지'}`);
 }
-function sendRequest(){
+async function sendRequest(){
   const w=document.getElementById('who2').value;
   const t=document.getElementById('reqtext').value.trim();
-  if(!t){alert('내용을 입력해 주세요.');return;}
-  sendReq(`[${w}] ${t}`);
+  if(!w||!t){alert('담당과 내용을 확인해 주세요.');return;}
+  const button=document.querySelector('#dcontent .btn');
+  button.disabled=true;
+  const ok=await sendReq(`[${w}] ${t}`);
+  button.disabled=false;
+  const memo=document.getElementById('reqtext'),draft=readPanel('life-os.draft');
+  if(ok&&draft?.text.trim()===t&&draft.owner===w){
+    savePanel('life-os.draft',null);
+    if(memo)memo.value='';
+  }
 }
 let summaries=[];
 const SUMMARY_HREF={'짱구':'hatch://space/oneulyi-jonghab','맹구':'pickle://mini-app?id=b95ead8c-95be-4dda-a2d7-9ee85f0bb8cb'};
@@ -678,7 +781,7 @@ function show(){
 fetch('data.json').then(r=>r.json()).then(d=>{
   DATA=d;dashboard();homeRun.refresh();if(curTab!=="home")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
 
-}).catch(()=>{DATA.failed=true;if(sections[curTab]||curTab==="auto")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
+}).catch(()=>{DATA.failed=true;dashboard();if(sections[curTab]||curTab==="auto")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
 
 (function(){
   const card=document.getElementById('mood');
