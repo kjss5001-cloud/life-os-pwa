@@ -259,8 +259,7 @@ let DATA={},curTab='home';
 document.getElementById('tiles').innerHTML=TILES.map((t,i)=>{
   const id=['schedule','cleanup','money','health','job','shirt'][i];
   const content=`${icon(id)}${plainName(t.name)}<small>${t.desc}</small><span class="st">${t.st}</span>`;
-  return i<2?`<button class="tile" onclick="goTab('${id}')">${content}</button>`
-    :`<a class="tile" href="${t.href}">${content}</a>`;
+  return `<a class="tile" href="${t.href}">${content}</a>`;
 }).join('');
 document.getElementById('tabs').innerHTML=TABS.map(t=>
   `<button id="tab-${t.id}" onclick="goTab('${t.id}')"><b>${icon(t.id)}</b>${t.name}</button>`).join('');
@@ -609,7 +608,7 @@ const refreshGarden=(function garden(){
     {period:6,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'옆구리를 간질여 봐요',
       praise:['덕분에 별꽃이 피었어요','오늘 해낸 일을 함께 축하해요!','여기까지 온 우리, 멋져요!']}
   ];
-  let level=2,visible=false,timer,day,lastPraise;
+  let level=0,visible=false,timer,day,lastPraise;
   const today=seoulDay;
   const otter=$('otter'), paint=otter.getContext('2d'), water=$('reef').getContext('2d');
   const sheets=[], reef=new Image();
@@ -845,21 +844,102 @@ const refreshGarden=(function garden(){
     feet:{scene:'paddle'},water:{scene:'dive'}
   };
   const captions={head:'쓰담쓰담… 눈이 감겨요',belly:'두 손으로 배를 꼭 안았어요',side:'간질간질! 손을 흔들어 봐요',feet:'발을 저어 슝!',water:'물속으로 퐁당, 한 바퀴 빙그르르!'};
+  // Alternate independently for each hit area. Keep the original choreography intact.
+  const originals=new Set();
+  let special=false;
+  const gestures=[
+    {
+      head:['볼을 감싸고 쌔근쌔근', [0,1,2,3,4,5,5,5,4,2,0]],
+      belly:['배 위에 하트가 둥실!', [6,7,8,8,7,8,8,7,6]],
+      side:['살랑살랑 옆으로 흔들려요', [0,1,2,1,0,1,2,1,0]],
+      feet:['발끝까지 쭉 기지개', [8,7,6,0,0,0,6,7,8]],
+      water:['거품 따라 둥실 떠올라요', [0,6,7,8,8,8,7,6,0]]
+    },{
+      head:['고개를 까딱, 반가워요!', 1],
+      belly:['살짝 떠올라 하트를 보낼게요', 2],
+      side:['새싹 사이로 지그재그!', 3],
+      feet:['두 번 힘차게 발차기!', 2],
+      water:['물결을 타고 멀리 슝!', 3]
+    },{
+      head:['고개를 숙여 물고기에게 인사해요'],
+      belly:['하트를 안고 한 바퀴!'],
+      side:['물고기처럼 휘어 돌아요'],
+      feet:['발로 물살을 밀고 잠수해요'],
+      water:['물고기 길을 따라 깊이 퐁당!']
+    },{
+      head:['한 손을 들어 별님에게 인사!', [0,1,2,3,3,3,2,1,0]],
+      belly:['별빛 하트를 받아요!', [0,7,8,8,7,8,8,7,0]],
+      side:['양쪽으로 살랑, 별꽃 춤!', [0,2,3,4,5,6,4,3,2,1,0]],
+      feet:['폴짝폴짝, 별을 잡았어요!', [0,1,3,4,1,0,1,3,4,1,0]],
+      water:['별꽃 사이로 크게 손을 흔들어요', [0,1,2,3,4,3,4,3,4,2,1,0]]
+    }
+  ];
+  function gesture(t,power){
+    const diveTime={head:4.2,belly:3.8,side:4,feet:3.45,water:4.1};
+    const u=level===2?(motion.matches ? .79 :ease(t/diveTime[reaction])):ease(t/4);
+    const a=2*PI*u;
+    const [,sequence]=gestures[level][reaction];
+    let scene=['float','paddle','dive','wave'][level];
+    let dx=0,dy=0,angle=0;
+    if(level===0){
+      // Slow buoyant drift with a small, delayed roll.
+      dx=36*sin(a);dy=14*cos(a);angle=.09*sin(a-.5);
+      if(reaction==='head')angle-=.23;
+      if(reaction==='belly')dy-=23;
+      if(reaction==='side'){dx*=2;angle=.29*sin(2*a)}
+      if(reaction==='feet')angle+=.32;
+      if(reaction==='water')dy=46*cos(a);
+    }else if(level===1){
+      dx=232*(u-.5);dy=24*sin(a);angle=.12*cos(a);
+      if(reaction==='head'){dx*=.4;angle=.27*sin(2*a)}
+      if(reaction==='belly'){dy=-32*sin(a/2);angle=-.16}
+      if(reaction==='side'){dy=40*sin(2*a);angle=.23*cos(2*a)}
+      if(reaction==='feet'){dx-=26*sin(2*a);dy=18*cos(2*a)}
+      if(reaction==='water'){dx*=1.5;dy=50*cos(a)}
+    }else if(level===2){
+      // Bank right, descend and arc back up in sync with garden2.mp4.
+      dx=126*sin(a);dy=12-28*cos(a);
+      if(reaction==='head'){dx*=.48;dy*=.55;angle=.19*cos(a)}
+      if(reaction==='belly'){dx*=.65;dy*=.45;angle=-.24*sin(a)}
+      if(reaction==='side'){dx+=42*sin(2*a);dy*=.7}
+      if(reaction==='feet'){dx*=1.28;dy-=27*sin(2*a)}
+      if(!clips.dive||clips.loading)scene='paddle';
+      else return {scene,n:4+Math.round(115*u),next:0,mix:0,dx:dx*power,dy:dy*power,angle:angle*power};
+    }else{
+      dx=52*sin(a);dy=22*cos(a);angle=.13*sin(a);
+      if(reaction==='head'){angle=-.2;dx*=.35}
+      if(reaction==='belly'){dy=-20*sin(a/2);angle=.16*sin(2*a)}
+      if(reaction==='side'){dx*=2;angle=.32*sin(a)}
+      if(reaction==='feet'){dy=15+33*cos(2*a);angle=.12*sin(2*a)}
+      if(reaction==='water'){dx*=2.5;dy=28*sin(2*a)}
+    }
+    const paddle=scene==='paddle';
+    const f=paddle?9*(sequence||2)*u:Math.min(1,t/4)*(sequence.length-1);
+    const i=Math.floor(f);
+    return {scene,n:paddle?i%9:sequence[i],next:paddle?(i+1)%9:sequence[i+1]??sequence[i],
+      mix:ease(f-i),dx:dx*power,dy:dy*power,angle:angle*power};
+  }
   const snapshot=document.createElement('canvas');
   snapshot.width=512;snapshot.height=384;
   const savedPose=snapshot.getContext('2d');
   let greeting=0,origin,current,phase=0;
+  // Blend only the end of each held drawing, including the loop boundary.
+  function cycle(scene,f,order){
+    const i=Math.floor(f),count=order?.length||9;
+    return {scene,n:order?order[i]:i,next:order?order[(i+1)%count]:(i+1)%count,
+      mix:ease((f-i-.62)/.38)};
+  }
   function swimming(){
     // Frame 119 matches 4. Linger on the glide, then follow the original
     // dive and turn in sequence. Position and velocity wrap together.
     const a=phase*2*PI;
-    if(level===0)return {scene:'float',n:Math.round(4-4*cos(a)),x:427+46*sin(a),y:235+13*cos(2*a),roll:.12*sin(a)};
+    if(level===0)return {...cycle('float',phase*16,[0,1,2,3,4,5,6,7,8,7,6,5,4,3,2,1]),x:427+46*sin(a),y:235+13*cos(2*a),roll:.12*sin(a)};
     if(level===1){
       const stroke=(phase*2)%1;
-      return {scene:'paddle',n:Math.floor(stroke*9),x:401-89*cos(a)+48*(ease(stroke*3)-stroke),
+      return {...cycle('paddle',stroke*9),x:401-89*cos(a)+48*(ease(stroke*3)-stroke),
         y:234+40*sin(a)-22*sin(2*a),roll:-.13*cos(a)};
     }
-    if(level===3)return {scene:'wave',n:[0,1,2,3,4,6,4,3,2,1,5,8][Math.floor(phase*12)],
+    if(level===3)return {...cycle('wave',phase*12,[0,1,2,3,4,6,4,3,2,1,5,8]),
       x:427+124*sin(a),y:224+39*sin(2*a),roll:.22*sin(2*a)};
     const t=phase-.3*sin(a)/(2*PI);
     const angle=2*PI*t-.2;
@@ -879,7 +959,9 @@ const refreshGarden=(function garden(){
     const speed=1+level*.07;
     let {scene,frames}=actions[reaction];
     let dx=0,dy=0,angle=0,n=0,next=0,mix=0;
-    if(greeting){
+    if(greeting&&special){
+      ({scene,n,next,mix,dx,dy,angle}=gesture(t,power));
+    }else if(greeting){
       if(scene==='dive'&&(!clips.dive||clips.loading))scene='paddle';
       if(frames){
         const k=frames.findIndex(([time])=>time>t);
@@ -889,7 +971,7 @@ const refreshGarden=(function garden(){
         // Brief dissolves between adjacent drawings keep eyes and paws sharp.
         mix=ease((t-b)/Math.min(.16,b-a)+1);
       }else if(scene==='dive'){
-        n=still?36:4+Math.min(115,Math.floor(116*ease(t/4)));
+        n=still?95:4+Math.min(115,Math.floor(116*ease(t/4)));
       }else{
         const stroke=t*4.4*speed;
         n=Math.floor(stroke)%9;next=(n+1)%9;mix=ease(stroke%1);
@@ -938,7 +1020,8 @@ const refreshGarden=(function garden(){
       paint.save();paint.globalAlpha=1-incoming;paint.drawImage(snapshot,0,0);paint.restore();
       strongest=1-incoming;current={...origin,x,y};
     }
-    pose(swim.scene,swim.n,outgoing,swim.roll||0);
+    pose(swim.scene,swim.n,outgoing*(1-(swim.mix||0)),swim.roll||0);
+    if(swim.mix)pose(swim.scene,swim.next,outgoing*swim.mix,swim.roll||0);
     if(blend){
       pose(scene,n,blend*(1-mix),angle);
       pose(scene,next,blend*mix,angle);
@@ -964,7 +1047,7 @@ const refreshGarden=(function garden(){
       previous=now;
       clock+=dt;
       greeting=ease((clock-hello)/.62)*ease((4.8-clock+hello)/.84);
-      if(clock-hello>=4.8&&!clips.loading){
+      if(clock-hello>=4.8&&(!clips.loading||level!==2)){
         phase=(phase+dt/levels[level].period)%1;
       }
       if(clock-lastOcean>=1/32){
@@ -1025,13 +1108,16 @@ const refreshGarden=(function garden(){
     const completed=tasks.filter(t=>t.complete);
     const total=tasks.length?Math.round(100*completed.length/tasks.length):0;
     const old=level;
-    level=2;
+    const configured=Number(DATA.pet?.level);
+    level=Number.isInteger(configured)&&configured>=1&&configured<=levels.length
+      ?configured-1:total===100?3:total>=50?2:total>0?1:0;
     const stage=levels[level];
     sea.style.setProperty('--growth',[24,37,54,78][level]+'%');
     for(const key of ['green','light','glow'])sea.style.setProperty('--'+key,stage[key]);
     $('pet-state').textContent=(level+1)+'단계 · '+stage.name;
     $('hint').textContent=stage.hint;
     if(old!==level){
+      originals.clear();special=false;
       phase=0;hello=-10;greeting=0;origin=null;clearTimeout(timer);
       msg.hidden=true;clearRipples();
       if(ready){ocean(clock);render()}
@@ -1092,7 +1178,7 @@ const refreshGarden=(function garden(){
     msg.hidden=true;
     void msg.offsetWidth;
     msg.hidden=false;
-    msg.textContent=captions[reaction];
+    msg.textContent=special?gestures[level][reaction][0]:captions[reaction];
     const line=document.createElement('span');
     line.textContent=lastPraise;
     if(reaction==='water')msg.append(line);
@@ -1107,6 +1193,8 @@ const refreshGarden=(function garden(){
     const clientX=tap?.x??(pool.left+pool.width/2);
     const clientY=tap?.y??(pool.top+pool.height/2);
     refresh();
+    special=!originals.delete(reaction);
+    if(special)originals.add(reaction);
     message();
     origin=current;
     savedPose.clearRect(0,0,512,384);
@@ -1118,7 +1206,8 @@ const refreshGarden=(function garden(){
       return;
     }
     render();
-    if(reaction!=='water'||splashes.length)return;
+    if(reaction!=='water')return;
+    if(splashes.length>=3)splashes.shift();
     splashes.push({time:clock,
       x:Math.round((clientX-pool.left)*854/pool.width),
       y:Math.round((clientY-pool.top)*480/pool.height)});
