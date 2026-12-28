@@ -33,7 +33,7 @@ h2{font-size:20px;margin:4px 0 12px}
 input,textarea,select{width:100%;background:#1c1c1e;color:#fff;border:1px solid #48484a;border-radius:12px;padding:12px;font-size:15px;margin-top:8px}
 label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 .hidden{display:none}
-.back{background:none;border:0;color:#0a84ff;font-size:15px;padding:0;margin-bottom:8px}
+
 .note{font-size:12px;color:#aeaeb2;line-height:1.5;margin-top:10px}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1c1c1e;display:flex;padding:8px 6px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #333}
 .tabs button{flex:1;background:none;border:0;color:#aeaeb2;font-size:11px;padding:6px 0}
@@ -73,13 +73,13 @@ h2{font-size:19px;margin:22px 0 12px}
 #pet-state{left:17px;color:var(--mint);font-weight:650}
 #hint{right:17px;color:#c6daed}
 #pet-state,#hint,#pet-msg{z-index:1;pointer-events:none}
-#pet-msg{position:absolute;top:78%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;background:radial-gradient(ellipse,#04172ee6,transparent 73%);padding:8px 24px;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 3px #001426,0 2px 6px #001426;animation:caption 4.8s both}
+#pet-msg{position:absolute;top:76%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;background:radial-gradient(ellipse,#04172ee6,transparent 73%);padding:8px 24px;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 3px #001426,0 2px 6px #001426;animation:caption 3.2s both}
 #pet-msg span{display:block;font-weight:500;color:#bceeea;font-size:13px}
-@keyframes caption{0%{opacity:var(--caption-start,0)}12%,88%{opacity:1}100%{opacity:0}}
+@keyframes caption{0%{opacity:var(--caption-start,0)}11%,80%{opacity:1}100%{opacity:0}}
 .card,.tile,.summary-card{border-radius:20px;background:linear-gradient(125deg,#192b40,#112032);border:1px solid var(--line);box-shadow:0 8px 22px #01081226;padding:16px}
 .tile{font-weight:600}
 .tile small,.tile .st{font-weight:400}
-.tile .st,.back,.btn,.row>div:last-child{color:var(--mint)}
+.tile .st,.btn,.row>div:last-child{color:var(--mint)}
 .row{border-color:var(--line);line-height:1.65;gap:10px}
 .row>div:last-child{white-space:nowrap}
 input,textarea,select{background:#091421;border-color:#334960;font-size:16px}
@@ -190,6 +190,21 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .review .run:last-child,.runs .run:last-child{padding-bottom:14px}
 html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .period{scroll-margin-top:12px}
+#dtitle{margin:0 0 14px;font-size:20px}
+#tiles .tile{min-width:0;padding:13px}
+#tiles small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+#tiles .tile:after{content:'›';position:absolute;top:12px;right:14px;color:var(--muted)}
+#tiles button{position:relative}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.filters button,.linkBtn{border:1px solid var(--line);border-radius:14px;background:#ffffff06;color:var(--muted);padding:9px 12px;font-size:13px;min-height:40px}
+.filters [aria-pressed=true],.linkBtn[aria-pressed=true]{color:var(--mint);background:#63f6d315;border-color:#63f6d344}
+.linkBtn{color:var(--mint);margin-top:10px}
+.interlude.life{--accent:#aecaff;margin-top:0}
+.interlude .route{display:flex;justify-content:space-between;align-items:center;gap:6px;border:none;border-top:1px solid var(--line);margin-top:12px;background:none;color:var(--accent);width:100%;padding:12px 0 0;font-size:13px;text-align:left}
+.route:after{content:'›'}
+#dcontent .body{font-size:14px;line-height:1.6}
+#dcontent .body strong{display:block;color:#eef7ff;margin:8px 0}
 </style>
 </head>
 <body>
@@ -198,7 +213,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   <div><div class="sub" id="mood-time"></div><h1>Life OS</h1></div>
   <button id="mood" aria-live="polite" disabled>날씨 불러오는 중…</button>
 </header>
-<button id="garden" aria-label="해달에게 인사하고 응원 듣기" aria-describedby="pet-state">
+<button id="garden" aria-label="해달과 놀기 · 물결 만들기" aria-describedby="pet-state">
   <span id="sea" aria-hidden="true"><span id="water"><canvas id="reef" width="854" height="480"></canvas></span><canvas id="otter" width="512" height="384"></canvas><canvas id="ripples" width="854" height="480"></canvas></span>
   <span id="pet-state">바다 정원</span><span id="hint">해달을 눌러 보세요</span>
   <span id="pet-msg" role="status" hidden></span>
@@ -214,7 +229,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 </div>
 
 <div id="view-detail" class="hidden">
-<button class="back" onclick="goTab('home')">‹ 뒤로</button>
+
 <h2 id="dtitle"></h2>
 <div id="dcontent"></div>
 </div>
@@ -266,11 +281,6 @@ function icon(id){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="$
 for(const id of ['report','reels'])document.getElementById(id).insertAdjacentHTML('afterbegin',icon(id));
 const plainName=name=>name.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u,'');
 let DATA={},curTab='home';
-document.getElementById('tiles').innerHTML=TILES.map((t,i)=>{
-  const id=['schedule','cleanup','money','health','job','shirt'][i];
-  const content=`${icon(id)}${plainName(t.name)}<small>${t.desc}</small><span class="st">${t.st}</span>`;
-  return `<a class="tile" href="${t.href}">${content}</a>`;
-}).join('');
 document.getElementById('tabs').innerHTML=TABS.map(t=>
   `<button id="tab-${t.id}" onclick="goTab('${t.id}')"><b>${icon(t.id)}</b>${t.name}</button>`).join('');
 
@@ -292,19 +302,21 @@ function renderDetail(id,c){
     const [main,...rest]=(info?.[key]||'').split(/<br\s*\/?>/i);
     return `<a class="tile detailLink" href="${categoryHref(id,key)}">${icon(symbol||key)}${title}${main?`<small>${escapeText(main)}</small>`:''}${rest.length?`<span class="st">${rest.map(escapeText).join('<br>')}</span>`:''}</a>`;
   }).join('');
-  const match=schedule?/데이트|코디|여행|항공|도쿄|숙소|일정/:/메일|탈퇴|사이트|게시물|보관함/;
-  c.innerHTML=header+links+'<section class="card interlude"></section>';
+  c.innerHTML=header+'<section class="card interlude"></section>'+links;
   const panel=c.querySelector('.interlude');
   panel.classList.add(id);
   const activity=document.createElement('div');
   panel.append(activity);
   if(schedule)mountCourse(activity);
   else mountCleanup(activity);
-  const related=(automationItems()||[]).filter(item=>match.test(item.name));
+  activity.insertAdjacentHTML('afterend',schedule
+    ? '<button class="route" onclick="goTab(&quot;life&quot;)">생활에서 이 코스 옷차림 챙기기</button>'
+    : '<button class="route" onclick="goTab(&quot;schedule&quot;)">저장해 둔 곳과 어울리는 코스 찾기</button>');
+  const related=(automationItems()||[]).filter(item=>runMatches(id,item));
   if(related.length){
     const button=document.createElement('button');
     button.className='nextRun';
-    button.onclick=()=>goTab('auto');
+    button.onclick=()=>goTab('auto',id);
     panel.append(button);
     button.refresh=()=>{
       const next=nextRun(related);
@@ -351,8 +363,7 @@ const courses=[
 ];
 function mountCourse(box){
   const key='life-os.course',saved=readPanel(key);
-  let index=Number.isInteger(saved?.index)&&courses[saved.index]&&(saved.pinned||saved.day===seoulDay())
-    ?saved.index:dayNumber()%courses.length;
+  let index=courseIndex(saved);
   let pinned=!!saved?.pinned&&index===saved.index;
   box.innerHTML=`<header><h3>오늘의 코스 뽑기</h3><span></span></header>
     <div aria-live="polite"></div><footer><button>다른 코스 뽑기</button><button></button></footer>`;
@@ -468,9 +479,62 @@ function automationItems(){
     return {...item,name,state:item.state||states.get(aliases[name]||name)||'미확인'};
   });
 }
-function renderRuns(c){
-  const items=automationItems();
-  if(!items){c.textContent=DATA.failed?'자동화를 불러오지 못했어요.':'불러오는 중…';return}
+function courseIndex(saved=readPanel('life-os.course')){
+  return Number.isInteger(saved?.index)&&courses[saved.index]&&(saved.pinned||saved.day===seoulDay())
+    ?saved.index:dayNumber()%courses.length;
+}
+const habits=[
+  ['돈','오늘 쓴 돈 중 한 건만 확인하기'],
+  ['건강','가볍게 걷고 걸음 수 확인하기'],
+  ['일','눈에 띄는 공고 하나 추려 두기'],
+  ['옷장','코스에 어울리는 옷 한 벌 고르기']
+];
+function habitState(){
+  const saved=readPanel('life-os.habits');
+  return saved?.day===seoulDay()&&habits[saved.index]&&Array.isArray(saved.done)?saved:{day:seoulDay(),index:dayNumber()%habits.length,done:[]};
+}
+function mountLife(box){
+  const state=habitState(),i=state.index,done=state.done.includes(i);
+  const [,place,,,look]=courses[courseIndex()];
+  box.innerHTML=`<header><h3>하루 한 가지</h3><span>오늘 ${state.done.length} / 4</span></header>
+    <div class="tracks">${habits.map((_,j)=>`<i class="${state.done.includes(j)?'filled':''}"></i>`).join('')}</div>
+    <a class="jump" href="${DATA.life?.[i]?.href||TILES[i+2].href}">${icon(['money','health','job','shirt'][i])}${habits[i][1]}</a>
+    <footer><button>다른 일 보기</button><button aria-pressed="${done}">${done?'완료 취소':'해냈어요 ✓'}</button></footer>
+    <button class="route" onclick="goTab('schedule')">${place} · ${look}</button>
+    <a class="jump" href="${DATA.life?.[3]?.href||TILES[5].href}">${icon('shirt')}옷장에서 조합해 보기</a>`;
+  const [draw,check]=box.querySelectorAll('footer button');
+  function update(){
+    if(state.day===seoulDay())savePanel('life-os.habits',state);
+    mountLife(box);
+  }
+  draw.onclick=()=>{state.index=(i+1)%habits.length;update()};
+  check.onclick=()=>{
+    state.done=done?state.done.filter(n=>n!==i):[...state.done,i];
+    update();
+  };
+}
+function focusProject(){
+  const saved=readPanel('life-os.focus');
+  return DATA.projects?.find(p=>p.name===saved);
+}
+function dashboard(){
+  const course=readPanel('life-os.course'),cleanup=readPanel('life-os.cleanup'),habit=habitState(),project=focusProject();
+  const count=cleanup?.day===seoulDay()&&Array.isArray(cleanup.done)?cleanup.done.length:0;
+  const rows=[
+    ['schedule',courses[courseIndex()][1],course?.pinned?'고정한 코스':'오늘의 코스 뽑기'],
+    ['cleanup',count===3?'세 칸 완성 ★':['저장 글','메일','사이트'].filter((_,i)=>!count||!cleanup.done.includes(sections.cleanup[i][0])).join(' · '),'정리 빙고 '+count+' / 3'],
+    ['life',habits[habit.index][1],habit.done.length?'오늘 '+habit.done.length+'개 완료':'하루 한 가지'],
+    ['req',project?.next||'다음 작업을 골라요',project?plainName(project.name):'집중할 프로젝트']
+  ];
+  document.getElementById('tiles').innerHTML=rows.map(([id,text,label])=>
+    `<button class="tile" onclick="goTab('${id}')">${icon(id)}${TABS.find(t=>t.id===id).name}<small>${escapeText(text)}</small><span class="st">${escapeText(label)}</span></button>`).join('');
+}
+const runTopics={schedule:/데이트|코디|여행|항공|도쿄|숙소|일정/,cleanup:/메일|탈퇴|사이트|게시물|보관함/,life:/가계부|식단|운동|옷장|공고|루틴|스케줄러/,req:/게임|Life OS|업로드/};
+const runMatches=(id,item)=>!id||runTopics[id].test(item.name);
+function renderRuns(c,filter=''){
+  const all=automationItems();
+  if(!all){c.textContent=DATA.failed?'자동화를 불러오지 못했어요.':'불러오는 중…';return}
+  const items=all.filter(item=>runMatches(filter,item));
   const ranges=['00:00–11:59','12:00–17:59','18:00–23:59','',''];
   const groups=['오전','오후','저녁·밤','반복·상시','주간·수시'].map((title,id)=>({title,id,rows:[]}));
   for(const item of items){
@@ -495,11 +559,15 @@ function renderRuns(c){
   const warn=items.length-ok-unknown;
   c.innerHTML=`<section class="card"><div class="taskHead">다음 실행 예정<b>서울 시간</b></div>
     <div class="upcoming"></div></section>
-    <div class="sub" style="margin:14px 0 8px">전체 ${items.length}개 · 정상 ${ok} · 미확인 ${unknown}${warn?' · 확인 필요 '+warn:''}</div>`+
+    <div class="sub" style="margin:14px 0 8px">${filter?"관련":"전체"} ${items.length}개 · 정상 ${ok} · 미확인 ${unknown}${warn?' · 확인 필요 '+warn:''}</div>`+
     active.map(g=>`<details name="period" class="card runs"><summary class="period"><span>${g.title}<small>${ranges[g.id]}</small></span><b>${g.rows.length}건</b></summary>`+
       g.rows.sort((a,b)=>a.time.localeCompare(b.time)).map(r=>
         `<div class="run"><div class="clock">${r.time||icon('auto')}</div><div><strong>${escapeText(r.name)}</strong><small>${[r.detail,r.desc].filter(Boolean).map(escapeText).join(' · ')}</small></div>${statusBadge(r.state)}</div>`
       ).join('')+'</details>').join('');
+  const filters=[['','전체'],...TABS.filter(t=>runTopics[t.id]).map(t=>[t.id,t.name])];
+  c.insertAdjacentHTML('afterbegin',`<div class="filters">${filters.map(([id,name])=>`<button aria-pressed="${id===filter}" data-topic="${id}">${name}</button>`).join('')}</div>`);
+  c.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>renderRuns(c,b.dataset.topic));
+  if(filter)c.querySelector('.upcoming').insertAdjacentHTML('afterend',`<button class="linkBtn" onclick="goTab('${filter}')">${TABS.find(t=>t.id===filter).name} 현황 보기 ›</button>`);
   const review=items.filter(item=>item.state!=='정상').sort((a,b)=>Number(a.state==='미확인')-Number(b.state==='미확인'));
   c.insertAdjacentHTML('beforeend',`<section class="card review">
     <div class="taskHead">실행 상태 점검<b>${review.length}개</b></div>
@@ -520,11 +588,16 @@ function renderRuns(c){
   upcoming.refresh();
 }
 
-function goTab(id){
+function goTab(id,filter=''){
   curTab=id;
-  TABS.forEach(t=>document.getElementById('tab-'+t.id).className=t.id===id?'on':'');
+  for(const tab of TABS){
+    const button=document.getElementById('tab-'+tab.id);
+    button.classList.toggle('on',tab.id===id);
+    if(tab.id===id)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
   const home=document.getElementById('view-home'),det=document.getElementById('view-detail');
-  if(id==='home'){det.classList.add('hidden');home.classList.remove('hidden');window.scrollTo(0,0);return;}
+  if(id==='home'){dashboard();refreshGarden();det.classList.add('hidden');home.classList.remove('hidden');window.scrollTo(0,0);return;}
   home.classList.add('hidden');det.classList.remove('hidden');
   const c=document.getElementById('dcontent'),title=document.getElementById('dtitle');
 
@@ -532,21 +605,38 @@ function goTab(id){
   if(sections[id]){
     renderDetail(id,c);
   }else if(id==='life'){
-    c.innerHTML=(DATA.life||[]).map((t,i)=>
+    c.innerHTML='<section class="card interlude life"></section>'+(DATA.life||[]).map((t,i)=>
       `<a class="tile" style="margin-bottom:10px" href="${t.href}">${icon(['money','health','job','shirt'][i]||'life')}${plainName(t.name)}<small>${t.when}</small><span class="st">${t.body}</span></a>`).join('')
-      +`<div class="card"><div class="who"><span>${icon('check')}맹구 점검</span></div><div class="body">주간 점검·메일함 요약·출석체크 13일 연속 정상<br>고디바 모찌 예약 12/28 08:50 재도전<br>도쿄 최저가 기준선 유지</div></div>`
-      +`<div class="note">칸을 누르면 맹구 앱으로 바로 열려요. 기록도 거기서 돼요.</div>`;
+      +`<button class="linkBtn" onclick="goTab('auto','life')">생활 자동화 확인 ›</button>`;
+    mountLife(c.querySelector('.life'));
   }else if(id==='auto'){
-    renderRuns(c);
+    renderRuns(c,filter);
   }else if(id==='req'){
-    const rows=(DATA.projects||[]).map(p=>
-      `<div class="card"><div class="who"><span>${icon('req')}${plainName(p.name)}</span><span>${p.owner}</span></div>
-       <div class="body">단계: ${p.stage}<br>다음: ${p.next}<br>막힌 점: ${p.blocked||'없음'}</div></div>`).join('');
-    c.innerHTML=rows+`<div class="card"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
+    const rows=(DATA.projects||[]).map((p,i)=>
+      `<div class="card"><div class="who"><span>${icon('req')}${escapeText(plainName(p.name))}</span><span>${escapeText(p.owner)}</span></div>
+       <div class="body">${escapeText(p.stage)}<strong>다음 · ${escapeText(p.next)}</strong>${p.blocked&&p.blocked!=='없음'?'대기 사유 · '+escapeText(p.blocked):''}</div>
+       <button class="linkBtn" data-focus="${i}" aria-pressed="${p===focusProject()}"></button>
+       ${p.name.includes('게임')?'<button class="linkBtn" onclick="document.getElementById(&quot;report&quot;).click()">보고서 보기 ›</button>':''}</div>`).join('');
+    c.innerHTML=rows+`<button class="linkBtn" style="margin:0 0 16px" onclick="goTab('auto','req')">프로젝트 자동화 확인</button>
+    <div class="card"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
       <label>내용</label><textarea id="reqtext" rows="3" placeholder="무엇을 해 드릴까요?"></textarea>
       <button class="btn" onclick="sendRequest()">지시 보내기</button>
       <div class="note">보내면 담당이 받아서 진행해요.</div></div>`;
+    const buttons=c.querySelectorAll('[data-focus]');
+    function sync(){
+      buttons.forEach(b=>{
+        const active=DATA.projects[b.dataset.focus]===focusProject();
+        b.setAttribute('aria-pressed',String(active));
+        b.textContent=active?'★ 고정 해제':'☆ 오늘에 고정';
+      });
+    }
+    buttons.forEach(b=>b.onclick=()=>{
+      const p=DATA.projects[b.dataset.focus];
+      savePanel('life-os.focus',p===focusProject()?null:p.name);
+      sync();
+    });
+    sync();
   }
   window.scrollTo(0,0);
 }
@@ -586,8 +676,7 @@ function show(){
   };
 }
 fetch('data.json').then(r=>r.json()).then(d=>{
-  if(d.life){const map={2:0,3:1,4:2,5:3};document.querySelectorAll('#tiles .tile .st').forEach((el,i)=>{if(map[i]!==undefined&&d.life[map[i]])el.textContent=d.life[map[i]].body;});}
-  DATA=d;homeRun.refresh();if(curTab!=="home")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
+  DATA=d;dashboard();homeRun.refresh();if(curTab!=="home")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
 
 }).catch(()=>{DATA.failed=true;if(sections[curTab]||curTab==="auto")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
 
@@ -646,16 +735,12 @@ const refreshGarden=(function garden(){
   const garden=$('garden'), sea=$('sea'), msg=$('pet-msg');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const levels=[
-    {period:7,green:.78,light:1.02,glow:0,name:'거품 쉼터',hint:'배를 쓰다듬어 봐요',
-      praise:['잠깐 숨을 골라도 좋아요','작은 일 하나로 시작해 봐요','여기서 같이 쉬어요']},
-    {period:6,green:1,light:1.1,glow:.07,name:'새싹 숲',hint:'뒷발을 톡 눌러 봐요',
-      praise:['첫걸음을 뗐네요!','한 잎씩 자라고 있어요','오늘도 한 뼘 가까워졌어요']},
-    {period:8,green:1.14,light:1.12,glow:.15,name:'물고기 길',hint:'물결을 톡 눌러 봐요',
-      praise:['벌써 절반이나 해냈어요!','이제 물살을 탈 줄 아네요','지금 흐름이 참 좋아요']},
-    {period:6,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'옆구리를 간질여 봐요',
-      praise:['덕분에 별꽃이 피었어요','오늘 해낸 일을 함께 축하해요!','여기까지 온 우리, 멋져요!']}
+    {period:7,green:.78,light:1.02,glow:0,name:'거품 쉼터',hint:'배를 쓰다듬어 봐요'},
+    {period:8,green:1,light:1.1,glow:.07,name:'새싹 숲',hint:'뒷발을 톡 눌러 봐요'},
+    {period:10,green:1.14,light:1.12,glow:.15,name:'물고기 길',hint:'물결을 톡 눌러 봐요'},
+    {period:8,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'옆구리를 간질여 봐요'}
   ];
-  let level=0,visible=false,timer,day,lastPraise;
+  let level=0,visible=false,timer,day;
   const today=seoulDay;
   const otter=$('otter'), paint=otter.getContext('2d'), water=$('reef').getContext('2d');
   const sheets=[], reef=new Image();
@@ -676,7 +761,7 @@ const refreshGarden=(function garden(){
   const {sin,cos,PI}=Math;
   const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)};
   let frame,previous,clock=0,hello=-10,ready=false;
-  const dust=Array.from({length:46},()=>[Math.random()*854,Math.random()*480,Math.random()]);
+  const dust=Array.from({length:23},()=>[Math.random()*854,Math.random()*480,Math.random()]);
   const ripples=$('ripples').getContext('2d'), splashes=[];
   const shimmer=document.createElement('video');
   const lightMap=document.createElement('canvas').getContext('2d');
@@ -720,7 +805,7 @@ const refreshGarden=(function garden(){
       c.translate(x,y);
       if(hasLight){
         const w=300+200*age;
-        c.globalAlpha=.22*fade*ease(age*5);
+        c.globalAlpha=.12*fade*ease(age*5);
         c.drawImage(lightMap.canvas,-w/2,-w*9/32,w,w*9/16);
       }
       c.scale(1,.56);
@@ -730,7 +815,7 @@ const refreshGarden=(function garden(){
       glow.addColorStop(0,'#baffff99');
       glow.addColorStop(.48,'#68e8f96b');
       glow.addColorStop(1,'#38ccff00');
-      c.globalAlpha=fade*.5;
+      c.globalAlpha=fade*.28;
       c.fillStyle=glow;
       c.fillRect(-reach,-reach,2*reach,2*reach);
       // Broken highlights vary along each crest as the wave spreads.
@@ -738,7 +823,7 @@ const refreshGarden=(function garden(){
         const a=age-i*.19;
         if(a<0)continue;
         const r=10+190*a;
-        c.globalAlpha=fade*.55*(1-i*.23)*ease(a*12);
+        c.globalAlpha=fade*.285*(1-i*.23)*ease(a*12);
         const glint=c.createLinearGradient(-r,0,r,0);
         for(let j=0;j<=12;j++){
           const k=.38+.32*sin(j*2.2+age*4+i);
@@ -760,6 +845,7 @@ const refreshGarden=(function garden(){
   }
   function habitat(c,t){
     c.save();
+    c.globalAlpha=.72;
     const pulse=motion.matches?Number(!msg.hidden):greeting;
     if(level===0){
       for(let i=0;i<18;i++){
@@ -783,8 +869,8 @@ const refreshGarden=(function garden(){
         c.restore();
       }
     }else if(level===2){
-      for(let i=0;i<8;i++){
-        const dir=i<4?1:-1, x=(t*78+1030-i*79)%1030-88;
+      for(let i=0;i<4;i++){
+        const dir=i<2?1:-1, x=(t*49+1030-i*79)%1030-88;
         c.save();c.translate(dir>0?x:854-x,(dir>0?110:338)+29*sin(t*2+i*4));
         c.scale(dir*(.65+i%3*.18),.82);
         c.fillStyle=dir>0?'#73dedc':'#ffbc80';
@@ -831,7 +917,7 @@ const refreshGarden=(function garden(){
           const dx=col-x,dy=row-y,r=Math.sqrt(dx*dx+(dy/.56)**2);
           const phase=r-crest;
           if(r>=radius || Math.abs(phase)>75)continue;
-          const shift=11*sin(phase*.095)*Math.exp(-phase*phase/1500)*(1-r/255);
+          const shift=6*sin(phase*.095)*Math.exp(-phase*phase/1500)*(1-r/255);
           if(Math.abs(shift)<.4)continue;
           const sx=col+dx*shift/(r||1),sy=row+dy*shift/(r||1);
           c.drawImage(reef,9+drift+sx*836/854,sy,5*836/854,5,col,row,5,5);
@@ -848,7 +934,7 @@ const refreshGarden=(function garden(){
       c.transform(1,0,-.24+.07*sin(i+t*.32),1,0,0);
       const light=c.createLinearGradient(-width,0,width*2,0);
       light.addColorStop(0,'transparent');
-      light.addColorStop(.5,'rgba(103,232,248,'+(.12+.045*sin(t*.68+i))+')');
+      light.addColorStop(.5,'rgba(103,232,248,'+(.08+.018*sin(t*.68+i))+')');
       light.addColorStop(1,'transparent');
       c.fillStyle=light;
       c.fillRect(-width,0,width*3,480);
@@ -869,6 +955,7 @@ const refreshGarden=(function garden(){
   // sqrt(35000 / sum(alpha / 255)) per source cell. Recompute if sheets change.
   // Equal visible area across poses, including foreshortened dive frames.
   const sizes={
+    rest:[.7743,.7778,.7749,.7723,.7658,.7724,.7689,.7588,.7408],
     float:[.7526,.7445,.7324,.7348,.7385,.7338,.7238,.7385,.7328],
     paddle:[0.9491,0.9495,0.9433,0.9542,0.9553,0.9473,0.9568,0.946,0.9397],
     wave:[0.7563,0.7594,0.7437,0.7427,0.745,0.761,0.742,0.7592,0.7592],
@@ -883,88 +970,61 @@ const refreshGarden=(function garden(){
       0.9873,0.9654,0.9469,0.9295,0.9183,0.9057,0.8965,0.8884,0.8823,0.8759,0.8695,0.8627,
       0.8565,0.8494,0.8435,0.837,0.832,0.8277,0.8253,0.8229,0.8215,0.8187,0.8048,0.826],
   };
-  // Poses from the original sheets. Hold the closed eyes and clasped paws.
-  const actions={
-    head:{scene:'float',frames:[[0,0],[.32,1],[.63,2],[.93,3],[1.24,4],[1.52,5],[2.85,5],[3.22,4],[3.53,2],[4,0]]},
-    belly:{scene:'float',frames:[[0,6],[.48,7],[.83,8],[2.96,8],[3.42,7],[4,6]]},
-    side:{scene:'wave',frames:[[0,0],[.32,1],[.6,2],[.84,3],[1.17,4],[1.53,3],[1.9,6],[2.26,3],[2.62,4],[3,5],[3.36,7],[3.68,8],[4,0]]},
-    feet:{scene:'paddle'},water:{scene:'dive'}
+  // Each beat owns its caption, pose sequence and motion. Repeat taps
+  // rotate within that body part, independent of the garden background.
+  const beats={
+    head:[
+      ['볼을 감싸고 쌔근쌔근','rest',[3,0,1,2,2,2,1,0,3],'sleep'],
+      ['쓰담쓰담, 눈이 스르르','float',[0,1,2,3,4,5,5,4,3,2,1,0],'sleep'],
+      ['두 눈을 가리고… 까꿍!','rest',[3,5,4,4,5,5,3,3],'peek']
+    ],
+    belly:[
+      ['두 손을 배 위에 포개요','float',[5,6,7,8,8,8,7,6,5],'hug'],
+      ['두 팔을 활짝, 쭈욱!','rest',[6,7,8,8,8,7,6],'stretch']
+    ],
+    side:[
+      ['간질간질, 손을 살랑','wave',[0,1,2,3,4,5,4,3,2,1,0],'wave'],
+      ['가렸다가 살짝 빼꼼','rest',[3,5,4,4,5,5,5,3],'peek'],
+      ['양팔을 펴고 둥실둥실','rest',[6,7,8,8,8,8,7,6],'rock']
+    ],
+    feet:[
+      ['한 번, 두 번 발차기','paddle',2,'kick'],
+      ['물살을 밀고 슈웅','paddle',1,'glide']
+    ],
+    water:[
+      ['물속으로 한 바퀴','dive',1,'dive'],
+      ['물결 따라 미끄러져요','paddle',1,'glide'],
+      ['물 위에서 손인사','wave',[0,1,2,3,4,3,4,3,2,1,0],'wave']
+    ]
   };
-  const captions={head:'쓰담쓰담… 눈이 감겨요',belly:'두 손으로 배를 꼭 안았어요',side:'간질간질! 손을 흔들어 봐요',feet:'발을 저어 슝!',water:'물속으로 퐁당, 한 바퀴 빙그르르!'};
-  // Alternate independently for each hit area. Keep the original choreography intact.
-  const originals=new Set();
-  let special=false;
-  const gestures=[
-    {
-      head:['볼을 감싸고 쌔근쌔근', [0,1,2,3,4,5,5,5,4,2,0]],
-      belly:['배 위에 하트가 둥실!', [6,7,8,8,7,8,8,7,6]],
-      side:['살랑살랑 옆으로 흔들려요', [0,1,2,1,0,1,2,1,0]],
-      feet:['발끝까지 쭉 기지개', [8,7,6,0,0,0,6,7,8]],
-      water:['거품 따라 둥실 떠올라요', [0,6,7,8,8,8,7,6,0]]
-    },{
-      head:['고개를 까딱, 반가워요!', 1],
-      belly:['살짝 떠올라 하트를 보낼게요', 2],
-      side:['새싹 사이로 지그재그!', 3],
-      feet:['두 번 힘차게 발차기!', 2],
-      water:['물결을 타고 멀리 슝!', 3]
-    },{
-      head:['고개를 숙여 물고기에게 인사해요'],
-      belly:['하트를 안고 한 바퀴!'],
-      side:['물고기처럼 휘어 돌아요'],
-      feet:['발로 물살을 밀고 잠수해요'],
-      water:['물고기 길을 따라 깊이 퐁당!']
-    },{
-      head:['한 손을 들어 별님에게 인사!', [0,1,2,3,3,3,2,1,0]],
-      belly:['별빛 하트를 받아요!', [0,7,8,8,7,8,8,7,0]],
-      side:['양쪽으로 살랑, 별꽃 춤!', [0,2,3,4,5,6,4,3,2,1,0]],
-      feet:['폴짝폴짝, 별을 잡았어요!', [0,1,3,4,1,0,1,3,4,1,0]],
-      water:['별꽃 사이로 크게 손을 흔들어요', [0,1,2,3,4,3,4,3,4,2,1,0]]
-    }
-  ];
-  function gesture(t,power){
-    const diveTime={head:4.2,belly:3.8,side:4,feet:3.45,water:4.1};
-    const u=level===2?(motion.matches ? .79 :ease(t/diveTime[reaction])):ease(t/4);
-    const a=2*PI*u;
-    const [,sequence]=gestures[level][reaction];
-    let scene=['float','paddle','dive','wave'][level];
+  const turns={};
+  let beat=beats.water[0];
+  function chooseBeat(part){
+    const available=beats[part].filter(([,scene])=>clips[scene]&&(scene!=='dive'||!clips.loading));
+    if(!available.length)return beats[part][0];
+    const i=turns[part]||0;
+    turns[part]=i+1;
+    return available[i%available.length];
+  }
+  function gesture(u){
+    const [,scene,order,action]=beat;
+    const a=PI*u,power=sin(a),sway=sin(2*a);
     let dx=0,dy=0,angle=0;
-    if(level===0){
-      // Slow buoyant drift with a small, delayed roll.
-      dx=36*sin(a);dy=14*cos(a);angle=.09*sin(a-.5);
-      if(reaction==='head')angle-=.23;
-      if(reaction==='belly')dy-=23;
-      if(reaction==='side'){dx*=2;angle=.29*sin(2*a)}
-      if(reaction==='feet')angle+=.32;
-      if(reaction==='water')dy=46*cos(a);
-    }else if(level===1){
-      dx=232*(u-.5);dy=24*sin(a);angle=.12*cos(a);
-      if(reaction==='head'){dx*=.4;angle=.27*sin(2*a)}
-      if(reaction==='belly'){dy=-32*sin(a/2);angle=-.16}
-      if(reaction==='side'){dy=40*sin(2*a);angle=.23*cos(2*a)}
-      if(reaction==='feet'){dx-=26*sin(2*a);dy=18*cos(2*a)}
-      if(reaction==='water'){dx*=1.5;dy=50*cos(a)}
-    }else if(level===2){
-      // Bank right, descend and arc back up in sync with garden2.mp4.
-      dx=126*sin(a);dy=12-28*cos(a);
-      if(reaction==='head'){dx*=.48;dy*=.55;angle=.19*cos(a)}
-      if(reaction==='belly'){dx*=.65;dy*=.45;angle=-.24*sin(a)}
-      if(reaction==='side'){dx+=42*sin(2*a);dy*=.7}
-      if(reaction==='feet'){dx*=1.28;dy-=27*sin(2*a)}
-      if(!clips.dive||clips.loading)scene='paddle';
-      else return {scene,n:4+Math.round(115*u),next:0,mix:0,dx:dx*power,dy:dy*power,angle:angle*power};
-    }else{
-      dx=52*sin(a);dy=22*cos(a);angle=.13*sin(a);
-      if(reaction==='head'){angle=-.2;dx*=.35}
-      if(reaction==='belly'){dy=-20*sin(a/2);angle=.16*sin(2*a)}
-      if(reaction==='side'){dx*=2;angle=.32*sin(a)}
-      if(reaction==='feet'){dy=15+33*cos(2*a);angle=.12*sin(2*a)}
-      if(reaction==='water'){dx*=2.5;dy=28*sin(2*a)}
+    switch(action){
+      case 'sleep':angle=-.12*power;dy=10*power;break;
+      case 'peek':angle=.12*sway;dy=9*sway;break;
+      case 'hug':dy=-9*power;angle=.08*power;break;
+      case 'stretch':dy=-18*power;angle=.09*power;break;
+      case 'rock':dx=32*sway;angle=.16*sway;break;
+      case 'wave':dx=12*sway;angle=.07*sway;break;
+      case 'kick':dx=92*(u-.5)-9*sin(4*a);dy=7*sin(4*a);break;
+      case 'glide':dx=154*(u-.5);dy=-17*power;angle=-.1*sway;break;
+      case 'dive':dx=64*sway;dy=44*power;break;
     }
-    const paddle=scene==='paddle';
-    const f=paddle?9*(sequence||2)*u:Math.min(1,t/4)*(sequence.length-1);
+    const f=scene==='dive'?4+115*u:scene==='paddle'?9*order*u:(order.length-1)*u;
     const i=Math.floor(f);
-    return {scene,n:paddle?i%9:sequence[i],next:paddle?(i+1)%9:sequence[i+1]??sequence[i],
-      mix:ease(f-i),dx:dx*power,dy:dy*power,angle:angle*power};
+    const cell=j=>scene==='dive'?Math.min(119,j):scene==='paddle'?j%9:order[Math.min(j,order.length-1)];
+    return {scene,n:cell(i),next:cell(i+1),mix:ease(f-i),dx,dy,angle};
   }
   const snapshot=document.createElement('canvas');
   snapshot.width=512;snapshot.height=384;
@@ -993,49 +1053,25 @@ const refreshGarden=(function garden(){
     return {
       scene:clips.dive?'dive':'paddle',
       n:clips.dive?4+Math.floor(t*116):Math.floor(phase*36)%9,
-      x:427+161*sin(angle)-18*sin(2*angle),
+      next:clips.dive?4+(Math.floor(t*116)+1)%116:(Math.floor(phase*36)+1)%9,
+      mix:clips.dive?t*116%1:ease(phase*36%1),
+      x:427+120*sin(angle)-18*sin(2*angle),
       y:220-46*cos(angle)+9*sin(2*angle)
     };
   }
   function render(){
     const still=motion.matches, swim=swimming();
-    const age=still?(msg.hidden?5:2):clock-hello;
-    const enter=ease(age/.62),leave=ease((age-3.96)/.84);
+    const age=still?(msg.hidden?4:1.6):clock-hello;
+    const enter=ease(age/.46),leave=ease((age-2.55)/.65);
     greeting=enter*(1-leave);
-    const t=Math.max(0,age-.26),power=ease(t/.72)*(1-ease((t-3.1)/1.12));
-    const speed=1+level*.07;
-    let {scene,frames}=actions[reaction];
-    let dx=0,dy=0,angle=0,n=0,next=0,mix=0;
-    if(greeting&&special){
-      ({scene,n,next,mix,dx,dy,angle}=gesture(t,power));
-    }else if(greeting){
-      if(scene==='dive'&&(!clips.dive||clips.loading))scene='paddle';
-      if(frames){
-        const k=frames.findIndex(([time])=>time>t);
-        const [a,i]=k<0?frames.at(-1):frames[k-1];
-        const [b,j]=k<0?[a+1,i]:frames[k];
-        n=i;next=j;
-        // Brief dissolves between adjacent drawings keep eyes and paws sharp.
-        mix=ease((t-b)/Math.min(.16,b-a)+1);
-      }else if(scene==='dive'){
-        n=still?95:4+Math.min(115,Math.floor(116*ease(t/4)));
-      }else{
-        const stroke=t*4.4*speed;
-        n=Math.floor(stroke)%9;next=(n+1)%9;mix=ease(stroke%1);
-      }
-      switch(reaction){
-        case 'head': angle=-.31*power;dy=13*power;break;
-        case 'belly': angle=.34*power;dy=-12*cos(t*3.8)*power;break;
-        case 'side': angle=.17*sin(t*5*speed)*power;dx=32*sin(t*5*speed)*power;break;
-        case 'feet': dx=128*sin(PI*(t/2-.5))*power;dy=17*sin(t*6*speed)*power;angle=-.15*power;break;
-        case 'water': dx=99*sin(2*PI*ease(t/4))*power;dy=44*power;break;
-      }
-    }
-    // Start from the exact displayed frame, including interrupted gestures.
+    const u=still&&beat[3]==='peek' ? .68 : Math.max(0,Math.min(1,(age-.27)/2.44));
+    const {scene,n,next,mix,dx,dy,angle}=gesture(u);
+    // Keep the response near the tap, with room for a full paddle.
     const start=origin||swim;
-    const x=swim.x+(start.x-swim.x)*(1-enter)+(427+dx-swim.x)*greeting;
-    const y=swim.y+(start.y-swim.y)*(1-enter)+(190+dy+4*sin(age*3)-swim.y)*greeting;
-    const incoming=ease((age-.13)/.2),outgoing=ease((age-4.32)/.22);
+    const anchor=Math.min(565,Math.max(289,start.x));
+    const x=swim.x+(start.x-swim.x)*(1-enter)+(anchor+dx-swim.x)*greeting;
+    const y=swim.y+(start.y-swim.y)*(1-enter)+(181+dy-swim.y)*greeting;
+    const incoming=ease(age/.28),outgoing=ease((age-2.77)/.36);
     const blend=incoming*(1-outgoing);
     paint.clearRect(0,0,512,384);
     // Add weighted premultiplied pixels so overlapping fur stays opaque.
@@ -1072,17 +1108,6 @@ const refreshGarden=(function garden(){
     if(blend){
       pose(scene,n,blend*(1-mix),angle);
       pose(scene,next,blend*mix,angle);
-      if(reaction==='belly'){
-        paint.save();
-        paint.translate(245,214-16*power);
-        paint.globalAlpha=power;
-        const size=1+.12*sin(t*6);
-        paint.scale(size,size);
-        paint.fillStyle='#ff99ab';
-        paint.beginPath();paint.moveTo(0,15);
-        paint.bezierCurveTo(-36,-5,-10,-24,0,-10);
-        paint.bezierCurveTo(10,-24,36,-5,0,15);paint.fill();paint.restore();
-      }
     }
     otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%)';
   }
@@ -1093,8 +1118,8 @@ const refreshGarden=(function garden(){
     if(dt>0){
       previous=now;
       clock+=dt;
-      greeting=ease((clock-hello)/.62)*ease((4.8-clock+hello)/.84);
-      if(clock-hello>=4.8&&(!clips.loading||level!==2)){
+      greeting=ease((clock-hello)/.46)*ease((3.2-clock+hello)/.65);
+      if(clock-hello>=3.2&&(!clips.loading||level!==2)){
         phase=(phase+dt/levels[level].period)%1;
       }
       if(clock-lastOcean>=1/32){
@@ -1111,6 +1136,10 @@ const refreshGarden=(function garden(){
     previous=0;
     if(!ready)return;
     if(motion.matches || !visible || document.hidden)clearRipples();
+    if(!visible||document.hidden){
+      hello=-10;greeting=0;origin=null;clearTimeout(timer);msg.hidden=true;
+      render();return;
+    }
     if(motion.matches){hello=-10;greeting=0;origin=null;ocean(clock);render();return}
     if(visible&&!document.hidden)frame=requestAnimationFrame(tick);
   }
@@ -1129,6 +1158,7 @@ const refreshGarden=(function garden(){
   async function prepare(){
     reef.src='reef.webp';
     // Show the exact starting pose while the remaining sheets decode.
+    loadClip('rest').catch(()=>{});
     const first=loadSheet(0).then(()=>{clips.dive=true}).catch(()=>{clips.dive=false});
     await Promise.all([reef.decode(),loadClip('wave'),loadClip('float'),loadClip('paddle'),first]);
     ocean(0);
@@ -1164,7 +1194,7 @@ const refreshGarden=(function garden(){
     $('pet-state').textContent=(level+1)+'단계 · '+stage.name;
     $('hint').textContent=stage.hint;
     if(old!==level){
-      originals.clear();special=false;
+      for(const key in turns)delete turns[key];
       phase=0;hello=-10;greeting=0;origin=null;clearTimeout(timer);
       msg.hidden=true;clearRipples();
       if(ready){ocean(clock);render()}
@@ -1180,7 +1210,7 @@ const refreshGarden=(function garden(){
     [79,43,40,62],[82,42,35,64],[85,41,33,67],[83,37,32,68]
   ];
   function swimAxis(scene,n){
-    if(scene==='float')return [84,30,39,66];
+    if(scene==='rest'||scene==='float')return [84,30,39,66];
     if(scene!=='dive')return [88,39,36,58];
     const i=Math.floor(n/5),next=diveAxis[i+1]||diveAxis[i];
     return diveAxis[i].map((v,j)=>v+(next[j]-v)*(n%5)/5);
@@ -1216,21 +1246,15 @@ const refreshGarden=(function garden(){
   };
   garden.onpointercancel=()=>{press=null};
   function message(){
-    const pool=levels[level].praise;
-    const choices=pool.filter(line=>line!==lastPraise);
-    lastPraise=choices[Math.floor(Math.random()*choices.length)];
     // A second tap updates the caption without flashing it off and on.
     const opacity=msg.hidden?'0':getComputedStyle(msg).opacity;
     msg.style.setProperty('--caption-start',opacity);
     msg.hidden=true;
     void msg.offsetWidth;
     msg.hidden=false;
-    msg.textContent=special?gestures[level][reaction][0]:captions[reaction];
-    const line=document.createElement('span');
-    line.textContent=lastPraise;
-    if(reaction==='water')msg.append(line);
+    msg.textContent=beat[0];
     clearTimeout(timer);
-    timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches){ocean(clock);render()}},4800);
+    timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches){ocean(clock);render()}},3200);
   }
   garden.onclick=e=>{
     const pool=sea.getBoundingClientRect();
@@ -1240,33 +1264,34 @@ const refreshGarden=(function garden(){
     const clientX=tap?.x??(pool.left+pool.width/2);
     const clientY=tap?.y??(pool.top+pool.height/2);
     refresh();
-    special=!originals.delete(reaction);
-    if(special)originals.add(reaction);
+    if(!ready)return;
+    beat=chooseBeat(reaction);
+    const hints={water:'머리를 쓰다듬어 봐요',head:'배를 톡 눌러 봐요',belly:'옆구리를 간질여 봐요',side:'뒷발을 톡 눌러 봐요',feet:'물결을 톡 눌러 봐요'};
+    $('hint').textContent=hints[reaction];
     message();
     origin=current;
     savedPose.clearRect(0,0,512,384);
     savedPose.drawImage(otter,0,0);
     hello=clock;
-    if(!ready)return;
     if(motion.matches){
       ocean(clock);render();
       return;
     }
     render();
     if(reaction!=='water')return;
-    if(splashes.length>=3)splashes.shift();
+    if(splashes.length>=2)splashes.shift();
     splashes.push({time:clock,
       x:Math.round((clientX-pool.left)*854/pool.width),
       y:Math.round((clientY-pool.top)*480/pool.height)});
     shimmer.play().catch(()=>{}); // Keep procedural waves if playback is unavailable.
     drawRipples(clock);
   };
-  window.addEventListener('storage',e=>{if(e.key==='life-os.daily'||!e.key){refresh()}});
+  window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('life-os.')){dashboard();refresh()}});
   document.addEventListener('visibilitychange',()=>{
-    if(day!==today()&&sections[curTab])goTab(curTab);
-    refresh();playback();
+    if(day!==today()&&(sections[curTab]||curTab==='life'))goTab(curTab);
+    dashboard();refresh();playback();
   });
-  setInterval(()=>{if(day!==today()){refresh();if(sections[curTab])goTab(curTab)}},60000);
+  setInterval(()=>{if(day!==today()){refresh();if(sections[curTab]||curTab==="life")goTab(curTab);dashboard()}},60000);
   refresh();
   return refresh;
 })();
