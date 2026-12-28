@@ -51,8 +51,8 @@ h1{font-size:24px;margin:5px 0}
 h2{font-size:19px;margin:22px 0 12px}
 .sub,.who,.note,.tile small,.row span,label{color:var(--muted)}
 #mood{font-size:12px;line-height:1.65;color:#d4e9fa;background:#ffffff09;border:1px solid var(--line);padding:7px 12px;border-radius:16px;text-align:right}
-#mood strong{font-size:14px;color:white}
-#mood{width:min(45%,170px);min-height:60px;white-space:nowrap}
+#mood strong{font-size:clamp(12px,3.5vw,14px);color:white}
+#mood{width:min(45%,170px);min-width:0;height:60px;padding-inline:5px;white-space:nowrap;line-height:1.5}
 #garden{display:block;width:calc(100% + 32px);margin:10px -16px 0;isolation:isolate;position:relative;overflow:hidden;color:white;background:none;padding:30px 0 0;border:0;touch-action:manipulation}
 #sea{display:block;position:relative;aspect-ratio:854/480;overflow:hidden}
 #water{position:absolute;inset:0;--fade:linear-gradient(transparent,#000 20% 72%,transparent);-webkit-mask-image:var(--fade);mask-image:var(--fade)}
@@ -74,7 +74,7 @@ h2{font-size:19px;margin:22px 0 12px}
 #pet-state{left:17px;color:var(--mint);font-weight:650}
 #hint{right:17px;color:#c6daed}
 #pet-state,#hint,#pet-msg{z-index:1;pointer-events:none}
-#pet-msg{position:absolute;top:calc(73% + 5px);left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;background:transparent;padding:0;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 3px #001426,0 2px 6px #001426;animation:caption 4.8s both}
+#pet-msg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;background:radial-gradient(ellipse,#04172ee6,transparent 73%);padding:8px 24px;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 3px #001426,0 2px 6px #001426;animation:caption 4.8s both}
 #pet-msg span{display:block;font-weight:500;color:#bceeea;font-size:13px}
 @keyframes caption{0%,100%{opacity:0}12%,88%{opacity:1}}
 .bubble{position:absolute;pointer-events:none;border:1px solid #bcffffaa;border-radius:50%;box-shadow:inset 1px 2px 3px #fff7;animation:rise 1.6s ease-out forwards}
@@ -288,7 +288,7 @@ fetch('data.json').then(r=>r.json()).then(d=>{
       const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
       const card=document.getElementById('mood');
       const weather=`<strong>서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||'날씨'}</strong><br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°`;
-      const rain=`<strong>오늘 예상 강수량 ${dy.precipitation_sum[0]??'–'} mm</strong><br>오늘 강수 확률 최대 ${dy.precipitation_probability_max[0]??'–'}%<br><small>오늘 하루 기준 · 눌러서 날씨 보기</small>`;
+      const rain=`<strong>오늘 강수량 ${dy.precipitation_sum[0]??'–'} mm</strong><br>최대 강수 확률 ${dy.precipitation_probability_max[0]??'–'}%`;
       let showRain=false;
       function render(){
         card.innerHTML=showRain?rain:weather;
@@ -329,14 +329,32 @@ const refreshGarden=(function garden(){
   ];
   const {sin,cos,PI}=Math;
   const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)};
-  let frame,previous,clock=0,phase=0,hello=-10,ready=false,lastPose=-1;
+  let frame,previous,clock=0,hello=-10,ready=false;
   const dust=Array.from({length:46},()=>[Math.random()*854,Math.random()*480,Math.random()]);
+  let splash;
   function ocean(t){
     // Offset adjacent scanlines together, keeping the roots of the kelp anchored.
     const c=water;
+    const driftAt=y=>(1-y/480)*(6*sin(y*.014+t*.92)+3*sin(y*.031-t*1.34))+1.2*sin(t+y*.04);
     for(let y=0;y<480;y+=2){
-      const drift=(1-y/480)*(6*sin(y*.014+t*.92)+3*sin(y*.031-t*1.34))+1.2*sin(t+y*.04);
-      c.drawImage(reef,9+drift,y,836,2,0,y,854,2);
+      c.drawImage(reef,9+driftAt(y),y,836,2,0,y,854,2);
+    }
+    // Displace only the water around the tap, fading out as the rings expand.
+    if(splash && t-splash.time<1.1){
+      const age=t-splash.time, radius=155, {x,y}=splash;
+      const left=Math.max(0,x-radius), right=Math.min(854,x+radius);
+      for(let row=Math.max(0,y-radius);row<Math.min(480,y+radius);row+=5){
+        const drift=driftAt(row);
+        for(let col=left;col<right;col+=5){
+          const dx=col-x,dy=row-y,r=Math.hypot(dx,dy);
+          const phase=r-155*age;
+          if(r>=radius || Math.abs(phase)>75)continue;
+          const shift=11*sin(phase*.095)*Math.exp(-phase*phase/1500)*(1-r/radius);
+          if(Math.abs(shift)<.4)continue;
+          const sx=col+dx*shift/(r||1),sy=row+dy*shift/(r||1);
+          c.drawImage(reef,9+drift+sx*836/854,sy,5*836/854,5,col,row,5,5);
+        }
+      }
     }
     c.save();
     c.globalCompositeOperation='screen';
@@ -362,36 +380,101 @@ const refreshGarden=(function garden(){
     }
     c.restore();
   }
+  // Each new sheet has nine 418px cells. Register the wave by the torso
+  // so the head can tilt without the feet sliding sideways.
+  const torso=[230,207,195,224,204,201,225,207,200];
+  const wave=[1,2,3,3,4,5,4,3,3,4,6,7,6,4,3,3,2,1,8,8,2,3,4,5,4,3,2,1,8,0];
+  let scene='paddle', elapsed=0, duration=4, direction=1, startX=250, endX=594;
+  let startY=235, endY=196, cycles=3, previousPose, current, greetingStart;
+  function nextScene(){
+    previousPose=current;
+    startX=current.x;
+    startY=current.y;
+    direction=startX>427?-1:1;
+    const choices=['paddle','float','dive'].filter(name=>name!==scene&&clips[name]);
+    scene=choices[Math.floor(Math.random()*choices.length)]||'paddle';
+    cycles=2+Math.floor(Math.random()*3);
+    duration=scene==='dive'?6:scene==='float'?3+Math.random()*2:cycles*1.25;
+    endX=scene==='float'?startX+direction*105:427+direction*(132+Math.random()*65);
+    endY=180+Math.random()*94;
+    elapsed=0;
+  }
+  function swimming(){
+    const t=elapsed/duration, p=ease(t);
+    let x=startX+(endX-startX)*p,y=startY+(endY-startY)*p;
+    let n,scale;
+    if(scene==='dive'){
+      n=Math.min(119,Math.floor(t*120));
+      scale=.76+.08*sin(t*2*PI);
+      x+=direction*(origins[2*n]-112+9*t)*scale;
+      y+=(origins[2*n+1]-17-13*t)*scale-49*sin(PI*t);
+    }else if(scene==='float'){
+      n=Math.floor(8.99*ease((t-.08)/.84));
+      scale=.88+.05*sin(PI*t);
+      y+=14*sin(t*4*PI);
+    }else{
+      n=Math.floor(t*cycles*9)%9;
+      scale=.94+.09*sin(PI*t);
+      y+=23*sin(2*PI*t)+5*sin(t*cycles*2*PI);
+    }
+    return {scene,n,x:Math.max(214,Math.min(640,x)),y:Math.min(326,y),scale,dir:direction};
+  }
+  function draw(pose,alpha){
+    if(!alpha)return;
+    const {scene,n,dir,scale}=pose;
+    paint.save();
+    paint.globalAlpha=alpha;
+    paint.translate(256,192);
+    paint.scale(dir*scale,scale);
+    if(scene==='dive'){
+      paint.drawImage(sheets[Math.floor(n/12)],n%4*512,Math.floor(n%12/4)*384,512,384,-256,-192,512,384);
+    }else{
+      const anchor=scene==='wave'?torso[n]:209;
+      paint.drawImage(clips[scene],n%3*418,Math.floor(n/3)*418,418,418,-anchor,-209,418,418);
+    }
+    paint.restore();
+  }
   function render(){
     const age=clock-hello;
-    const greet=motion.matches?Number(!msg.hidden):ease(age/.56)*ease((4.8-age)/.55);
-    const n=motion.matches&&greet?80:Math.floor(phase)%120;
-    if(n!==lastPose){
-      paint.clearRect(0,0,512,384);
-      paint.drawImage(sheets[Math.floor(n/12)],n%4*512,Math.floor(n%12/4)*384,512,384,0,0,512,384);
-      lastPose=n;
-    }
-    // Keep the original stroke in source coordinates. Vary the whole orbit continuously.
-    const a=phase*PI/60;
-    const reach=88+40*sin(.37*a);
-    const depth=sin(.61*a+.4);
-    const scale=(.77+.085*depth+.055*cos(a-4))*(1-greet)+.63*greet;
-    const x=427+(origins[n*2]+256-390)*scale+reach*sin(a-.37)*(1-greet);
-    const swimY=219+(origins[n*2+1]+192-256)*scale+16*depth-12*sin(a+.4)
-      +8*sin(clock*2.1);
-    const y=(1-greet)*Math.min(swimY,425-181*scale)+greet*(155+.32*(swimY-219));
-    otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%) scale('+scale+')';
+    const still=motion.matches;
+    const greeting=still?Number(!msg.hidden):ease(age/.3)*ease((4.8-age)/.42);
+    const swim=swimming();
+    const blend=previousPose?ease(elapsed/.24):1;
+    const base=greetingStart||swim;
+    const x=base.x+(427-base.x)*greeting;
+    const bounce={feet:15,head:7,side:4,belly:8,water:5}[reaction];
+    const speed={feet:15,head:4,side:12,belly:6,water:5}[reaction];
+    const y=base.y+(132+(still?0:bounce*sin(age*speed))-base.y)*greeting;
+    paint.clearRect(0,0,512,384);
+    if(previousPose)draw(previousPose,(1-blend)*(1-greeting));
+    draw(swim,blend*(1-greeting));
+    const n=still?3:wave[Math.min(wave.length-1,Math.floor(age/.15))];
+    const pose={scene:'wave',n,dir:1,scale:.66,x,y};
+    if(!still && greeting){
+      const beat=sin(age*speed);
+      paint.save();
+      paint.translate(256,192);
+      if(reaction==='side')paint.rotate(.17*beat);
+      if(reaction==='head')paint.rotate(.11*beat);
+      if(reaction==='belly')paint.scale(1+.08*beat,1-.06*beat);
+      paint.translate(-256,-192);
+      draw(pose,greeting);
+      paint.restore();
+    }else draw(pose,greeting);
+    current={...(greeting>.5?pose:swim),x,y};
+    otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%)';
   }
   function tick(now){
     if(!previous)previous=now;
-    const dt=(now-previous)/1000;
+    const dt=Math.min((now-previous)/1000,.1);
     if(dt>=1/32){
       previous=now;
-      clock+=Math.min(dt,.1);
-      const a=phase*PI/60;
-      const dive=sin(a-.65), turn=cos(a-4.18);
-      const pause=clock-hello<4.3 ? .48*Math.max(0,turn)**8 : 0;
-      phase+=Math.min(dt,.075)*(15+5*levels[level].speed)*(1+.16*dive+.11*sin(a*.7)-pause);
+      clock+=dt;
+      if(clock-hello>=4.8){
+        greetingStart=null;
+        elapsed+=dt*(.74+.3*levels[level].speed);
+        if(elapsed>=duration)nextScene();
+      }
       ocean(clock);
       render();
     }
@@ -404,18 +487,27 @@ const refreshGarden=(function garden(){
     if(motion.matches){hello=-10;render();return}
     if(visible&&!document.hidden)frame=requestAnimationFrame(tick);
   }
+  const clips={};
+  async function loadClip(name){
+    const img=new Image();
+    img.src='otter-'+name+'.webp';
+    await img.decode();
+    clips[name]=img;
+  }
   async function prepare(){
     reef.src='reef.webp';
-    await reef.decode();
+    await Promise.all([reef.decode(),loadClip('wave'),loadClip('paddle')]);
     ocean(0);
+    ready=true;
+    render();
+    playback();
+    loadClip('float').catch(console.warn);
     await Promise.all(Array.from({length:10},(_,i)=>{
       const img=sheets[i]=new Image();
       img.src='swim-'+i+'.webp';
       return img.decode();
     }));
-    ready=true;
-    render();
-    playback();
+    clips.dive=true;
   }
   prepare().catch(err=>console.error('정원 이미지 로드 실패',err));
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(garden);
@@ -434,6 +526,48 @@ const refreshGarden=(function garden(){
     for(const key of ['green','light','glow'])sea.style.setProperty('--'+key,stage[key]);
     $('pet-state').textContent='바다 정원 · '+['잔잔한 바다','새 잎이 났어요','푸른 물결','활짝 핀 정원'][level];
   }
+  // Head and hind feet in quarter-size dive frames, sampled every five frames.
+  const diveAxis=[
+    [83,40,30,68],[83,40,30,68],[83,40,30,68],[83,40,30,68],
+    [86,37,31,68],[89,36,35,66],[92,43,37,66],[87,47,35,54],
+    [89,61,36,32],[82,67,52,21],[69,72,68,16],[53,73,77,22],
+    [45,69,94,37],[44,56,96,49],[42,45,93,54],[41,44,79,64],
+    [44,43,65,63],[56,43,62,64],[66,44,52,64],[70,43,47,64],
+    [79,43,40,62],[82,42,35,64],[85,41,33,67],[83,37,32,68]
+  ];
+  function hitPart(clientX,clientY){
+    if(!current)return 'water';
+    const rect=otter.getBoundingClientRect();
+    const px=(clientX-rect.left)*512/rect.width,py=(clientY-rect.top)*384/rect.height;
+    if(px<0||px>=512||py<0||py>=384)return 'water';
+    if(paint.getImageData(px,py,1,1).data[3]<32)return 'water';
+    const {scene,n,dir,scale}=current;
+    const x=(px-256)*dir/scale,y=(py-192)/scale;
+    if(scene==='wave'){
+      if(y>92)return 'feet';
+      if(Math.abs(x)>83)return 'side';
+      if(y<0)return 'head';
+      return Math.abs(x)>45?'side':'belly';
+    }
+    let axis=scene==='float'?[80,25,28,70]:[88,39,36,58];
+    if(scene==='dive'){
+      const i=Math.floor(n/5),next=diveAxis[i+1]||diveAxis[i];
+      axis=diveAxis[i].map((v,j)=>v+(next[j]-v)*(n%5)/5);
+    }
+    const [hx,hy,fx,fy]=axis;
+    const dx=fx-hx,dy=fy-hy,len=Math.hypot(dx,dy);
+    const u=x/4+64-hx,v=y/4+48-hy;
+    const along=(u*dx+v*dy)/len;
+    if(Math.hypot(u,v)<Math.min(22,len*.46))return 'head';
+    if(along>len*.82)return 'feet';
+    return Math.abs(u*dy-v*dx)/len>9?'side':'belly';
+  }
+  const replies={head:'쓰담쓰담, 기분 좋아요!',side:'앗, 옆구리 간지러워요!',feet:'발로 첨벙첨벙!',belly:'포근한 배에 손이 닿았어요!',water:null};
+  let reaction='water',press;
+  garden.onpointerdown=e=>{
+    if(e.isPrimary)press={x:e.clientX,y:e.clientY,part:hitPart(e.clientX,e.clientY)};
+  };
+  garden.onpointercancel=()=>{press=null};
   function message(){
     const pool=[['오늘은 조금 쉬어가도 괜찮아요','천천히 가도 돼요','여기서 기다릴게요'],['조금씩 채워가고 있어요','좋은 흐름이에요','하나씩 해내고 있어요'],['잘하고 있어요!','오늘 멋져요!','정원이 푸릇해졌어요'],['정말 잘했어요!','완벽한 하루예요!','해달이 신났어요!','우리 정원 활짝 피었어요!']][level];
     const choices=pool.filter(line=>line!==lastPraise);
@@ -441,7 +575,7 @@ const refreshGarden=(function garden(){
     msg.hidden=true;
     void msg.offsetWidth;
     msg.hidden=false;
-    msg.textContent='안녕! '+levels[level].reply;
+    msg.textContent=replies[reaction]||'안녕! '+levels[level].reply;
     const line=document.createElement('span');
     line.textContent=lastPraise;
     msg.append(line);
@@ -450,18 +584,24 @@ const refreshGarden=(function garden(){
   }
   garden.onclick=e=>{
     garden.querySelectorAll('.ripple,.bubble').forEach(effect=>effect.remove());
+    const rect=garden.getBoundingClientRect(),pool=sea.getBoundingClientRect();
+    const tap=e.detail===0?null:press||{x:e.clientX,y:e.clientY,part:hitPart(e.clientX,e.clientY)};
+    press=null;
+    reaction=tap?.part||'water';
+    const x=tap?tap.x-rect.left:rect.width/2;
+    const y=tap?tap.y-rect.top:rect.height/2;
     refresh();
     message();
+    const again=clock-hello<4.4;
+    hello=clock-(again ? .3 : 0);
     if(!ready)return;
     if(motion.matches){
       render();
       return;
     }
-    hello=clock-Math.min(.56,clock-hello,Math.max(0,4.8-(clock-hello)));
+    greetingStart=swimming();
     render();
-    const rect=garden.getBoundingClientRect(),pet=otter.getBoundingClientRect();
-    const x=pet.left+pet.width/2-rect.left;
-    const y=pet.top+pet.height/2-rect.top;
+    splash={time:clock,x:Math.round(x*854/pool.width),y:Math.round((y+rect.top-pool.top)*480/pool.height)};
     for(let i=0;i<5+level*5;i++){
       const b=document.createElement('i'),size=4+Math.random()*10;
       b.className=i<2?'ripple':'bubble';
