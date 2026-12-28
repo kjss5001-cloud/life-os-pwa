@@ -24,7 +24,7 @@ h2{font-size:20px;margin:4px 0 12px}
 .dots{display:flex;gap:6px;margin:8px 0 12px}
 .summary-scroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 .summary-scroll::-webkit-scrollbar{display:none}
-.summary-card{flex:0 0 100%;height:170px;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
+.summary-card{flex:0 0 100%;height:210px;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
 .dots span{width:18px;height:4px;border-radius:2px;background:#48484a}
 .dots span.on{background:#fff}
 .btn{display:block;width:100%;background:#0a84ff;color:#fff;border:0;border-radius:14px;padding:13px;font-size:15px;margin-top:10px}
@@ -55,13 +55,15 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
 <div class="grid" id="tiles"></div>
 <div style="display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px">
-  <a class="tile" href="https://github.com/kjss5001-cloud/Project-Folktale/blob/reports/reports/Folktale-01-Latest.pdf">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
+  <a class="tile" href="https://kjss5001-cloud.github.io/life-os-pwa/Folktale-01-Latest.pdf">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
   <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
-<div id="garden" style="margin:18px -14px 0;position:relative;height:150px;overflow:hidden">
-  <canvas id="garden-canvas" style="width:100%;height:100%;display:block"></canvas>
-  <div id="pet-state" style="position:absolute;top:8px;right:14px;font-size:12px;color:#33513a"></div>
-  <div id="pet-msg" style="position:absolute;top:30px;left:0;right:0;text-align:center;font-size:13px;color:#33513a"></div>
+<div id="garden" style="margin:18px -14px 0;position:relative;height:190px;overflow:hidden">
+  <div style="position:absolute;inset:0;background:linear-gradient(180deg,#000 0%,rgba(0,0,0,.55) 22%,rgba(20,80,120,.25) 48%,rgba(20,80,120,0) 70%);z-index:2;pointer-events:none"></div>
+  <img src="garden.webp" alt="" style="width:115%;height:100%;object-fit:cover;object-position:center 38%;animation:swim 14s ease-in-out infinite alternate">
+  <div id="pet-state" style="position:absolute;top:8px;right:14px;font-size:12px;color:#cfe8f5;z-index:3"></div>
+  <div id="pet-msg" style="position:absolute;top:30px;left:0;right:0;text-align:center;font-size:13px;color:#eaf6fc;z-index:3"></div>
+  <style>@keyframes swim{from{transform:translateX(0) scale(1.02)}to{transform:translateX(-6%) scale(1.06)}}</style>
 </div>
 
 <div id="view-detail" class="hidden">
@@ -205,108 +207,14 @@ fetch('data.json').then(r=>r.json()).then(d=>{
         +'</div><span style="opacity:.75;font-size:13px">눌러서 날씨 보기</span>';
       document.getElementById('mood-body').innerHTML=window.__weather;
     }).catch(()=>{document.getElementById('mood-body').textContent='날씨를 불러오지 못했어요.';});
-  // 정원 캔버스: 키우는 느낌 (성장 단계는 localStorage 일수)
-  const cv=document.getElementById('garden-canvas');
-  const ctx=cv.getContext('2d');
-  let lively=true, petX=0.45, petTarget=0.45, hop=0;
-  const born=+(localStorage.getItem('garden-born')||Date.now());
-  localStorage.setItem('garden-born',born);
-  const days=Math.floor((Date.now()-born)/86400000);
-  const stage=Math.min(4,Math.floor(days/3)); // 0씨앗 1새싹 2줄기 3꽃봉오리 4꽃
   window.__setPet=function(p){
-    lively=!p||p.mood!=='down';
-    document.getElementById('pet-state').textContent=(p?p.label:'')+` · 정원 ${days+1}일째`;
+    document.getElementById('pet-state').textContent=p?p.label:'';
+    const img=document.querySelector('#garden img');
+    if(p&&p.mood==='down'){img.style.filter='grayscale(.55) brightness(.8)';img.style.animationDuration='26s';}
   };
-  function resize(){cv.width=cv.clientWidth*2;cv.height=cv.clientHeight*2;}
-  resize();
-  function draw(t){
-    if(curTab!=='home'){setTimeout(()=>requestAnimationFrame(draw),500);return;}
-    const W=cv.width,H=cv.height;
-    const sky=ctx.createLinearGradient(0,0,0,H);
-    sky.addColorStop(0,'rgba(135,180,235,0)');sky.addColorStop(.2,'rgba(168,216,240,.35)');sky.addColorStop(.55,'rgba(94,178,216,.65)');sky.addColorStop(1,'rgba(43,120,170,.9)');
-    ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-    // 태양과 구름
-    const sun=ctx.createRadialGradient(W*.82,H*.2,4,W*.82,H*.2,90);
-    sun.addColorStop(0,'rgba(255,236,160,.95)');sun.addColorStop(1,'rgba(255,236,160,0)');
-    ctx.fillStyle=sun;ctx.beginPath();ctx.arc(W*.82,H*.2,90,0,7);ctx.fill();
-    ctx.fillStyle='rgba(255,255,255,.85)';
-    [[.2,.18],[.55,.12]].forEach(([x,y],i)=>{
-      const cx=((x*W+t/90*(i+1))%(W+160))-80,cy=y*H;
-      ctx.beginPath();ctx.ellipse(cx,cy,52,17,0,0,7);ctx.fill();
-      ctx.beginPath();ctx.ellipse(cx+30,cy+6,38,13,0,0,7);ctx.fill();
-    });
-    // 언덕
-    ctx.fillStyle=lively?'rgba(46,160,120,.75)':'rgba(90,120,110,.6)';ctx.beginPath();ctx.ellipse(W*.18,H*1.08,W*.62,H*.42,0,0,7);ctx.fill();
-    const hg=ctx.createLinearGradient(0,H*.55,0,H);
-    hg.addColorStop(0,lively?'rgba(64,180,140,.85)':'rgba(100,130,120,.7)');hg.addColorStop(1,lively?'rgba(30,130,110,.95)':'rgba(70,100,95,.85)');
-    ctx.fillStyle=hg;ctx.beginPath();ctx.ellipse(W*.85,H*1.12,W*.6,H*.44,0,0,7);ctx.fill();
-    // 꽃들 (그려서)
-    const flowers=[[.12,.82,'#f783ac'],[.3,.9,'#ffd43b'],[.68,.86,'#ff8787'],[.86,.92,'#b197fc'],[.52,.94,'#ffa94d']];
-    flowers.forEach(([x,y,c],i)=>{
-      const fx=x*W,fy=y*H,sway=Math.sin(t/900+i)*3;
-      ctx.strokeStyle='#4d7c4d';ctx.lineWidth=3;
-      ctx.beginPath();ctx.moveTo(fx,fy+26);ctx.quadraticCurveTo(fx+sway,fy+12,fx+sway,fy);ctx.stroke();
-      ctx.fillStyle=c;
-      for(let k=0;k<5;k++){const a=k/5*Math.PI*2;
-        ctx.beginPath();ctx.ellipse(fx+sway+Math.cos(a)*9,fy+Math.sin(a)*9,8,6,a,0,7);ctx.fill();}
-      ctx.fillStyle='#fff3bf';ctx.beginPath();ctx.arc(fx+sway,fy,6,0,7);ctx.fill();
-    });
-    // 키우는 식물 (중앙)
-    const px=W*.5,py=H*.96,grow=[10,34,64,84,104][stage];
-    ctx.strokeStyle='#3d6b3d';ctx.lineWidth=5;
-    ctx.beginPath();ctx.moveTo(px,py);ctx.quadraticCurveTo(px+4,py-grow*.6,px,py-grow);ctx.stroke();
-    if(stage>=1){ctx.fillStyle='#69db7c';
-      ctx.beginPath();ctx.ellipse(px-16,py-grow*.55,17,8,-.6,0,7);ctx.fill();
-      ctx.beginPath();ctx.ellipse(px+16,py-grow*.75,17,8,.6,0,7);ctx.fill();}
-    if(stage>=3){ctx.fillStyle=stage===4?'#f783ac':'#fab005';
-      const r=stage===4?26:15;
-      for(let k=0;k<6;k++){const a=k/6*Math.PI*2+t/4000;
-        ctx.beginPath();ctx.ellipse(px+Math.cos(a)*r*.7,py-grow+Math.sin(a)*r*.7,r*.55,r*.4,a,0,7);ctx.fill();}
-      ctx.fillStyle='#fff3bf';ctx.beginPath();ctx.arc(px,py-grow,9,0,7);ctx.fill();}
-    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;
-    for(let i=0;i<4;i++){ctx.beginPath();
-      for(let x=0;x<=W;x+=24){const y=H*(.3+i*.16)+Math.sin(x/60+t/700+i)*4;
-        x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}ctx.stroke();}
-    ctx.fillStyle='rgba(255,255,255,.5)';
-    for(let i=0;i<14;i++){const bx2=(i*137%100)/100*W,by2=H-((t/14+i*47)%(H*.8));
-      ctx.beginPath();ctx.arc(bx2,by2,2+(i%3),0,7);ctx.fill();}
-    // 풀잎과 나비
-    ctx.strokeStyle='rgba(61,107,61,.7)';ctx.lineWidth=2;
-    for(let i=0;i<26;i++){const gx=(i*97%100)/100*W,gy=H*.97-(i*53%14);
-      ctx.beginPath();ctx.moveTo(gx,gy);ctx.quadraticCurveTo(gx+3,gy-12,gx+7,gy-17);ctx.stroke();}
-    const bfx=W*(.3+.25*Math.sin(t/2400)),bfy=H*.34+Math.sin(t/500)*12,flap=Math.abs(Math.sin(t/140))*.8+.2;
-    ctx.fillStyle='#b197fc';
-    ctx.beginPath();ctx.ellipse(bfx-9*flap,bfy,10*flap,7,-.5,0,7);ctx.fill();
-    ctx.beginPath();ctx.ellipse(bfx+9*flap,bfy,10*flap,7,.5,0,7);ctx.fill();
-    ctx.fillStyle='#5f3dc4';ctx.beginPath();ctx.ellipse(bfx,bfy,3,8,0,0,7);ctx.fill();
-    // 펫 (그린 토끼)
-    petX+=(petTarget-petX)*.012;
-    if(Math.abs(petTarget-petX)<.02&&Math.random()<.004)petTarget=.12+Math.random()*.76;
-    hop=Math.max(0,hop-.06);
-    const bounce=lively?Math.abs(Math.sin(t/260))*10:Math.abs(Math.sin(t/700))*3;
-    const bx=petX*W,by=H*.9-bounce-hop*46;
-    ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(bx,H*.93,34,7,0,0,7);ctx.fill();
-    const fur=ctx.createLinearGradient(bx,by-30,bx,by+26);
-    fur.addColorStop(0,lively?'#a9744f':'#8a7a6a');fur.addColorStop(1,lively?'#7c5233':'#5f5248');
-    ctx.fillStyle=fur;
-    ctx.beginPath();ctx.ellipse(bx,by,42,20,Math.sin(t/600)*.08,0,7);ctx.fill(); // 몸
-    ctx.beginPath();ctx.arc(bx+38,by-10,15,0,7);ctx.fill(); // 머리
-    ctx.beginPath();ctx.arc(bx+30,by-22,6,0,7);ctx.fill(); // 귀
-    ctx.beginPath();ctx.ellipse(bx-48,by+4,20,7,.5+Math.sin(t/400)*.15,0,7);ctx.fill(); // 꼬리
-    ctx.fillStyle='#343a40';
-    if(Math.floor(t/2800)%7===0){ctx.fillRect(bx+40,by-13,8,2);} // 깜빡임
-    else{ctx.beginPath();ctx.arc(bx+44,by-12,3.2,0,7);ctx.fill();}
-    ctx.fillStyle='rgba(255,143,171,.55)';ctx.beginPath();ctx.ellipse(bx+36,by-2,6,4,0,0,7);ctx.fill(); // 볼터치
-    ctx.fillStyle='#5c4033';ctx.beginPath();ctx.arc(bx+52,by-6,3.6,0,7);ctx.fill(); // 코
-    
-    setTimeout(()=>requestAnimationFrame(draw),33);
-  }
-  requestAnimationFrame(draw);
-  cv.onclick=()=>{
-    hop=1;
-    const msgs=lively?['오늘도 힘내요!','잘하고 있어요!','폴짝!']:['조금 쉬어가요…','내일은 더 나을 거예요'];
+  document.getElementById('garden').onclick=function(){
     const el=document.getElementById('pet-msg');
-    el.textContent=msgs[Math.floor(Math.random()*msgs.length)];
+    el.textContent='해달이 인사해요 🦦';
     setTimeout(()=>{el.textContent='';},1800);
   };
 })();
