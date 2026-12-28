@@ -1305,13 +1305,28 @@ const refreshGarden=(function garden(){
       }else{
         const toLeft=dx<0;
         if(toLeft!==left){
-          if(!prior&&(level===1||level===3||(level===0&&left)))append('launch');
-          append(prior==='swim'?(left?'moveTurnBack':'moveTurn'):(left?'returnTurn':'turn'));
-          left=toLeft;
-          if(left&&clips.pivotEnd)append('pivotEnd');
+          // Continue the filmed turn when a cruise tap interrupts it.
+          // Replaying launch here would flash the rest pose mid-pivot.
+          const [id,flip]=anchor||[];
+          const resume=level===1&&exit&&id>=128&&id<=156;
+          if(resume){
+            // A mirrored cruise also reverses the heading at pose 141.
+            const end=id>=148?151:toLeft!==flip?141:156;
+            const stride=Math.sign(end-id);
+            for(let pose=id;pose!==end;){
+              pose+=stride;
+              queue.push([pose,flip,x,y]);
+            }
+          }else if(!prior&&(level===1||level===3||(level===0&&left)))append('launch');
+          if(!resume||id>=148){
+            append(prior==='swim'?(left?'moveTurnBack':'moveTurn'):(left?'returnTurn':'turn'));
+            left=toLeft;
+            if(left&&clips.pivotEnd)append('pivotEnd');
+          }else left=toLeft;
           // A touch during the pivot can replace the planned glide.
           previous='turn';
           waiting=tap;
+          if(resume)return;
         }else{
           if(!prior&&(left||level===1||level===3))append('launch');
           previous='swim';
@@ -1357,6 +1372,25 @@ const refreshGarden=(function garden(){
   function pivot(a,b){
     return turnIds.has(a[0])||turnIds.has(b[0]);
   }
+  // Level 2, 130 → 144 and 144 → 156. The touch axis is interpolated
+  // between sparse keys and overstates the rotation after the tail folds.
+  // Budget display frames by visible travel of the muzzle, paws and tail.
+  const turnFrames=[12,13,13,16,16,17,18,18,18,20,18,16,15,15,
+                    16,19,19,24,15,14,12,11,11,11,11,11];
+  function forestTurn(next){
+    if(level!==1||queue.joining)return false;
+    const a=anchor[0],b=next[0];
+    if(a===151&&b===128)return true;
+    // The same 142–144 poses repeat during the straight glide. Only
+    // include their first pass as the otter comes out of the pivot.
+    if(phase){
+      const exit=pivotStart+clips.moveTurn.length+clips.leftSwim.length;
+      if((a===142||a===143)&&(phase.i-1)%route.length>=exit)return false;
+    }else if(previous!=='turn'){
+      return previous==='swim'&&(a===141||a===156)&&(b===142||b===128);
+    }
+    return a>=130&&a<156&&b===a+1||a===151&&(b===130||b===144);
+  }
   function frameDuration(turning,next){
     const cadence=phase?cruiseSettings[level][2]:level===0?165:135;
     const distance=Math.hypot(next[2]-anchor[2],next[3]-anchor[3]);
@@ -1373,6 +1407,12 @@ const refreshGarden=(function garden(){
       return Math.max(duration,1000*distance/95);
     }
     if(level===1){
+      if(forestTurn(next)){
+        // A mirrored cruise joins the opposite profile at the glide.
+        const mirroredExit=previous==='swim'&&anchor[1]!==next[1];
+        const frames=next[0]===anchor[0]+1?turnFrames[anchor[0]-130]:mirroredExit?30:20;
+        return Math.max(frames*1000/60,1000*distance/245);
+      }
       // Spread large pose changes over more display frames, even at rest.
       return Math.max((turning?195:165)+change*145,1000*distance/245);
     }
@@ -1598,6 +1638,22 @@ const refreshGarden=(function garden(){
   // the tail or paw itself in unmirrored buffer coordinates through the cut.
   function guideLimbs(next,t){
     const from=anchor[0],to=next[0];
+    // The raised hind foot and tail exchange silhouette extremes on
+    // launch. Carry the tip to its new height instead of fading it in.
+    if((from===151||from===156)&&(to===130||to===128)){
+      const sign=anchor[1]?-1:1;
+      const vx=from===156?0:to===130?-44:-64;
+      const vy=from===156?-40:to===130?-16:-38;
+      for(let i=0;i<cols*rows;i++){
+        const x=sign*(8*(i%cols)+4-W/2)-vx*t;
+        const y=8*(i/cols|0)+4-H/2-vy*t;
+        const w=ease(Math.max(0,Math.min(1,(-x-56)/44)))*
+          ease(Math.max(0,Math.min(1,(55-Math.abs(y-18))/35)));
+        offsetsX[i]+=(vx*sign-offsetsX[i])*w;
+        offsetsY[i]+=(vy-offsetsY[i])*w;
+      }
+      return;
+    }
     const tuck=from===147&&to===148;
     const paw=(from===135||from===136)&&to===from+1;
     const reverse=from===151&&to===144;
@@ -1617,7 +1673,10 @@ const refreshGarden=(function garden(){
   // Spread pose readback, mask construction and registration across
   // separate ticks. Peek only, since a tap can replace the next cruise cut.
   function prepareSwim(b,t){
-    if(t<.15||waiting)return;
+    if(t<.15)return;
+    // A pending destination stays queued during a tap turn. The other
+    // samples in that turn can still be prepared before the next cut.
+    if(waiting&&(!queue[1]||waiting.shell||!turnSurface(queue[0])))return;
     const future=queue[1]||(phase&&[route[phase.i%route.length][0],left]);
     if(!future||!poses[future[0]][4].naturalWidth)return;
     const sample=samples.get(2*future[0]+Number(future[1]));
@@ -1643,6 +1702,113 @@ const refreshGarden=(function garden(){
         Math.min(-1,Math.max(mask[i],x-2,y-2));
     }
     return mask;
+  }
+  // Offsets from turnFaces for the nose and both eyes when visible. During
+  // yaw they move across the skull even when the head barely translates.
+  const features={
+    128:[40,5,9,-5],129:[36,6,5,-5],130:[36,9,6,-2],131:[39,11,11,2],
+    139:[-36,10,-22,1],140:[-39,16,-17,5],141:[-33,12,-8,0],
+    142:[-26,8,3,-3,-35,-6],143:[-21,13,6,1,-36,-2],144:[0,13,24,-1,-23,-2],
+    145:[15,9,36,-6,-14,-7],146:[22,6,38,-10,-11,-11],147:[31,3,43,-12,-5,-12],
+    148:[41,-2,5,-16],149:[38,-3,4,-17],150:[38,-7,3,-19],
+    151:[39,-5,5,-16],152:[41,-9,8,-20],153:[41,-8,8,-20],
+    154:[40,-7,8,-19],155:[40,-6,8,-18],156:[39,-6,8,-18]
+  };
+  function trackFeatures(next,t){
+    const id=anchor[0],to=next[0],a=features[id],b=features[to];
+    if(!a||!b)return;
+    const p=turnFaces[1][id],q=turnFaces[1][to];
+    // Work in screen coordinates. The tap from 151 to 144 changes
+    // reflection as well as pose, including the side of the visible eye.
+    const start=anchor[1]?-1:1,end=next[1]?-1:1;
+    const vx=end*q[0]-start*p[0],vy=q[1]-p[1];
+    for(let i=0;i<cols*rows;i++){
+      const x=(8*(i%cols)+4-W/2)/resolution-start*p[0]-t*vx;
+      const y=(8*(i/cols|0)+4-H/2)/resolution-p[1]-t*vy;
+      if(Math.abs(x)>75||Math.abs(y)>60)continue;
+      for(let j=0;j<Math.min(a.length,b.length);j+=2){
+        const k=id===147&&to===148&&j===2?4:j;
+        const u=end*b[j]-start*a[k],v=b[j+1]-a[k+1];
+        const dx=x-start*a[k]-t*u,dy=y-a[k+1]-t*v;
+        const w=ease(Math.max(0,Math.min(1,(30-Math.sqrt(dx*dx+dy*dy))/21)));
+        offsetsX[i]+=((vx+u)*resolution-offsetsX[i])*w;
+        offsetsY[i]+=((vy+v)*resolution-offsetsY[i])*w;
+      }
+    }
+  }
+  // Repeated glides and the reversed launch share the turn's faces.
+  // Keep their own cadence but avoid switching textures halfway through.
+  function turnSurface(next){
+    const a=anchor[0],b=next[0];
+    if(forestTurn(next)||(a===156&&b===161))return true;
+    if(!features[a]||!features[b])return false;
+    return Math.abs(a-b)===1||
+      (a===151&&(b===130||b===144))||
+      (b===151&&(a===130||a===144));
+  }
+  // Use one moving matte. When a paw is occluded, prefer the visible
+  // side so that the second outline never shows through.
+  function turnPixels(a,b,tiles,t){
+    const mix=ease(Math.max(0,Math.min(1,(t-.13)/.74)));
+    const A=a.mask??=bodyMask(a),B=b.mask??=bodyMask(b);
+    const out=output.data;
+    let mass=0,mx=0,my=0;
+    // Process small batches so the first turn does not start with one
+    // long, cold pixel loop on the display thread.
+    function drawTile(tile){
+      const x0=4+(tile%cols)*8,y0=4+(tile/cols|0)*8;
+      for(let y=y0;y<y0+8;y++){
+        const v=(y-y0+.5)/8;
+        const lx=offsetsX[tile]*(1-v)+offsetsX[tile+cols]*v;
+        const ly=offsetsY[tile]*(1-v)+offsetsY[tile+cols]*v;
+        const du=((offsetsX[tile+1]*(1-v)+offsetsX[tile+cols+1]*v)-lx)/8;
+        const dv=((offsetsY[tile+1]*(1-v)+offsetsY[tile+cols+1]*v)-ly)/8;
+        for(let x=x0;x<x0+8;x++){
+          const sx=lx+du*(x-x0+.5),sy=ly+dv*(x-x0+.5);
+          const ax=x-t*sx,ay=y-t*sy,bx=ax+sx,by=ay+sy;
+          if(ax<0||bx<0||ay<0||by<0||ax>=W-1||bx>=W-1||ay>=H-1||by>=H-1)continue;
+          const ma=A[(ay|0)*W+(ax|0)],mb=B[(by|0)*W+(bx|0)];
+          if(ma< -4&&mb< -4)continue;
+          const da=lookup(A,W,ax,ay),db=lookup(B,W,bx,by);
+          const edge=da+(db-da)*t;
+          if(edge<=-1)continue;
+        // Use one opaque silhouette throughout a turn. Transfer registered
+        // fur progressively inside it, without mixing displaced outlines.
+          const opacity=Math.min(255,127.5*(1+edge));
+          const k=(y*W+x)*4,i=((ay|0)*W+(ax|0))*4,j=((by|0)*W+(bx|0))*4;
+          const fx=ax-(ax|0),fy=ay-(ay|0),gx=bx-(bx|0),gy=by-(by|0);
+          const ca=Math.max(0,Math.min(1,da/8)),cb=Math.max(0,Math.min(1,db/8));
+          const wa=(1-mix)*ca,wb=mix*cb;
+          const w=wa+wb?wb/(wa+wb):Number(db>da);
+          const gain=da>10&&db>10?1:
+            255/Math.max(1,channel(a.data,i+3,fx,fy)*(1-w)+channel(b.data,j+3,gx,gy)*w);
+          for(let c=0;c<3;c++)out[k+c]=gain*(channel(a.data,i+c,fx,fy)*(1-w)+channel(b.data,j+c,gx,gy)*w);
+          out[k+3]=opacity;
+          mass+=opacity;mx+=opacity*x;my+=opacity*y;
+        }
+      }
+    }
+    for(const tile of tiles)drawTile(tile);
+    // Cull thin matte debris before upsampling. Keep subpixel coverage
+    // along every edge supported by a solid patch of fur.
+    const stride=W*4;
+    for(let i=stride+3;i<out.length-stride;i+=4){
+      if(!out[i])continue;
+      if(out[i]===255&&out[i-4]===255&&out[i-stride]===255&&out[i-stride-4]===255)continue;
+      let supported=false;
+      for(let j=i-2*stride;j<=i+stride&&!supported;j+=stride){
+        for(let k=j-8;k<=j+4;k+=4){
+          if(out[k]===255&&out[k+4]===255&&out[k+stride]===255&&out[k+stride+4]===255){
+            supported=true;break;
+          }
+        }
+      }
+      if(!supported){
+        mass-=out[i];mx-=out[i]*((i>>2)%W);my-=out[i]*((i>>2)/W|0);
+        out[i]=0;
+      }
+    }
+    return {mass,mx,my};
   }
   // One moving matte and one texture sample. Where a paw is occluded,
   // take fur from the visible side instead of exposing a second outline.
@@ -1730,7 +1896,9 @@ const refreshGarden=(function garden(){
     }
     // Include the glide between the two pivots, even on non-pivot frames.
     translateFace(next,t);
+    const turn=swim&&turnSurface(next);
     if(swim){
+      if(turn)trackFeatures(next,t);
       guideLimbs(next,t);
       prepareSwim(b,t);
     }
@@ -1746,7 +1914,8 @@ const refreshGarden=(function garden(){
     const detail=ease(Math.max(0,Math.min(1,(t-.43)/.14)));
     let mass=0,mx=0,my=0;
     out.fill(0);
-    if(swim)({mass,mx,my}=swimPixels(a,b,tiles,t));
+    if(turn)({mass,mx,my}=turnPixels(a,b,tiles,t));
+    else if(swim)({mass,mx,my}=swimPixels(a,b,tiles,t));
     else for(const tile of tiles){
       const x0=4+(tile%cols)*8,y0=4+(tile/cols|0)*8;
       for(let y=y0;y<y0+8;y++){
