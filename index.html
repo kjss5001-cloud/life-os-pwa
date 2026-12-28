@@ -130,28 +130,27 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .detailLink{margin-bottom:10px}
 .detailLink:before{content:'›';float:right;color:var(--muted);font-size:19px}
 .taskHead,.period{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
-.tasks{margin-top:16px}
-.tasks .taskHead{gap:8px;margin-top:-6px}
-.tasks b{margin-left:auto}
-.tasks progress{display:block;width:100%;height:6px;accent-color:var(--mint);margin:6px 0}
-.tasks button{background:none;border:0;color:var(--mint);min-height:40px;font-size:13px;font-weight:600}
-.tasks .taskAdd,.tasks form button{background:#79edcf14;border-radius:12px;padding:0 10px}
-.tasks form{padding:6px 0 10px;border-bottom:1px solid var(--line)}
-.tasks form div{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.tasks form input{margin:0;min-width:0;flex:1;scroll-margin-bottom:120px}
-.tasks form button[type=button]{font-size:12px;color:#cde2f5;background:#bedfff10;min-height:34px}
-.tasks small{font-size:12px;color:var(--muted)}
-.tasks [role=alert]{font-size:13px;color:#ffbeaa}
-.taskRow{display:flex;align-items:center;border-bottom:1px solid var(--line)}
-.taskRow label{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer;padding:6px 0;font-size:14px}
-.taskRow button{width:40px;color:var(--muted);font-size:20px}
-.taskRow svg{width:18px;height:18px}
-.taskRow [aria-pressed=true] svg{color:#ffd380;fill:currentColor}
-.taskFold{padding:0 10px 0 0}
-.tasks .note{margin-top:6px}
-.tasks label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color:white;line-height:1.6}
-.tasks input[type=checkbox]{width:19px;height:19px;margin:0;flex:none;accent-color:var(--mint)}
-.tasks input:checked+span{text-decoration:line-through;color:var(--muted)}
+.interlude{margin-top:12px;padding:12px 14px}
+.interlude button:not(.nextRun){font-size:13px;font-weight:700;border:0;border-radius:11px;min-height:44px;padding:0 12px;white-space:nowrap}
+.ticket{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;background:linear-gradient(105deg,#ffe6b8,#ffc48d);color:#412514;border-radius:12px;padding-left:12px}
+.ticket b,.shred label{font-size:14px;font-weight:700}
+.ticket small{font:600 12px monospace;margin-left:8px}
+.ticket p{margin:3px 0 0;font-size:13px;line-height:19px;min-height:38px;word-break:keep-all}
+.ticket article{padding:9px 0}
+.ticket button{align-self:stretch;background:transparent;color:inherit;position:relative}
+.ticket button:before{content:"";position:absolute;left:0;inset-block:0;border-left:2px dashed #79462355}
+.ticket button:active{background:#74340514}
+.ticket i{display:block;height:16px;margin:0 auto 6px;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 11px,transparent 11px 13px)}
+.shred label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px}
+.shred small{color:var(--muted);font-weight:400;font-size:12px}
+.shred div{display:flex;gap:8px;position:relative;overflow:hidden}
+.shred input{min-width:0;margin:0;flex:1;padding:10px}
+.shred button{color:#201731;background:#d8c3ff}
+.shred button:disabled{opacity:.55}
+@media(prefers-reduced-motion:no-preference){
+  .shred .cut:after{content:"";position:absolute;inset:0 0 0 0;pointer-events:none;background:repeating-linear-gradient(90deg,#dbcaff 0 6px,transparent 6px 9px);animation:shred .55s ease-in forwards}
+  @keyframes shred{from{transform:translateY(-100%)}to{transform:translateY(105%)}}
+}
 .runs{margin-bottom:8px;padding:0 14px}
 .period{cursor:pointer;min-height:49px;gap:6px}
 .period::-webkit-details-marker{display:none}
@@ -283,14 +282,15 @@ function renderDetail(id,c){
     return `<a class="tile detailLink" href="${space}?tab=${key}">${icon(symbol||key)}${title}<small>${escapeText(main)}</small><span class="st">${rest.map(escapeText).join('<br>')}</span></a>`;
   }).join('');
   const match=schedule?/데이트|코디|여행|항공|도쿄|숙소|일정/:/메일|탈퇴|사이트|게시물|보관함/;
-  c.innerHTML=header+links+'<section class="card tasks"></section>';
-  mountTasks(c.querySelector('.tasks'),id,match);
+  c.innerHTML=header+links+'<section class="card interlude"></section>';
+  const panel=c.querySelector('.interlude');
+  if(schedule)mountTicket(panel);else mountShredder(panel);
   const related=(automationItems()||[]).filter(item=>match.test(item.name));
   if(related.length){
     const button=document.createElement('button');
     button.className='nextRun';
     button.onclick=()=>goTab('auto');
-    c.querySelector('.tasks').append(button);
+    panel.append(button);
     button.refresh=()=>{
       const next=nextRun(related);
       button.innerHTML=next?`다음 실행 <strong>${next.label}</strong><span>${escapeText(next.name)}</span>`:`관련 자동화 ${related.length}개`;
@@ -313,116 +313,58 @@ function dailyTasks(state){
     return {...t,key,complete:t.done??state.done.includes(key),star:state.stars.includes(key)};
   });
 }
-function mountTasks(panel,id,match){
-  const day=seoulDay();
-  const suggestions=id==='schedule'?['데이트 장소 예약','여행 준비물 확인','내일 코디 고르기']:
-    ['광고 메일 비우기','저장 게시물 5개 분류','탈퇴 후보 1곳 확인'];
-  panel.innerHTML=`
-    <div class="taskHead">오늘 할 일<b role="status"></b><button class="taskAdd" aria-expanded="false">＋ 추가</button></div>
-    <progress aria-label="완료율" value="0" max="1"></progress>
-    <form hidden>
-      <div><input aria-label="새 할 일" maxlength="80" placeholder="오늘 할 일 입력" required autocomplete="off"><button>저장</button></div>
-      <div class="ideas">${suggestions.map(s=>`<button type="button">${s}</button>`).join('')}</div>
-      <small>이 기기에 오늘 자정까지 저장돼요 · 서울 기준</small>
-    </form>
-    <div role="alert"></div><div class="taskList"></div>
-    <div class="note"></div>`;
-  const find=s=>panel.querySelector(s);
-  const form=find('form'),input=find('input'),add=find('.taskAdd'),list=find('.taskList'),error=find('[role=alert]');
-  let expanded=false,showDone=false;
-  const forTab=state=>dailyTasks(state).filter(t=>t.tab?t.tab===id:match.test(t.name));
-  function save(state){
-    if(state.day!==day){renderDetail(id,panel.parentElement);return false}
-    try{localStorage.setItem('life-os.daily',JSON.stringify(state))}
-    catch{error.textContent='이 기기에 저장하지 못했어요.';draw();return false}
-    error.textContent='';
-    draw();
-    refreshGarden();
-    return true;
+const detours=[
+  ['15분','처음 보는 골목에서 영화 포스터 같은 장면 한 컷'],
+  ['20분','가까운 서점에서 내 생일 쪽수의 첫 문장 읽기'],
+  ['10분','동네 간판에서 내 이름 세 글자 찾기'],
+  ['30분','친구와 각자 고른 간식으로 공원에서 블라인드 시식'],
+  ['15분','빵집 냄새를 따라 걷다가 가장 작은 빵 하나 고르기'],
+  ['10분','하늘이 비치는 유리창으로 셀카 찍기'],
+  ['20분','평소 지나치던 카페에서 창밖 풍경 세 줄로 쓰기'],
+  ['15분','첫 번째 빨간 우체통이나 빨간 문까지 산책'],
+  ['10분','가장 오래된 동네 가게를 찾아 개업 연도 맞혀 보기'],
+  ['20분','서로 엽서 한 장씩 골라 뒷면에 다음 약속 그리기']
+];
+let ticketIndex=Math.floor(Math.random()*detours.length);
+function mountTicket(panel){
+  panel.innerHTML=`<div class="ticket"><article aria-live="polite" aria-atomic="true">
+    <b>딴길 승차권</b><small></small><p></p></article>
+    <button><i aria-hidden="true"></i>다시 뽑기</button></div>`;
+  const article=panel.querySelector('article');
+  function printTicket(){
+    const [duration,idea]=detours[ticketIndex];
+    article.querySelector('small').textContent=duration;
+    article.querySelector('p').textContent=idea;
   }
-  function toggleForm(open){
-    form.hidden=!open;
-    add.textContent=open?'취소':'＋ 추가';
-    add.setAttribute('aria-expanded',open);
-    error.textContent='';
-    form.reset();
-    if(open)input.focus();
-  }
-  add.onclick=()=>toggleForm(form.hidden);
-  form.onkeydown=e=>{if(e.key==='Escape'){toggleForm(false);add.focus()}};
-  form.querySelectorAll('.ideas button').forEach(b=>b.onclick=()=>{input.value=b.textContent;input.focus()});
+  panel.querySelector('button').onclick=()=>{
+    ticketIndex=(ticketIndex+1+Math.floor(Math.random()*(detours.length-1)))%detours.length;
+    printTicket();
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      article.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:230});
+  };
+  printTicket();
+}
+function mountShredder(panel){
+  panel.innerHTML=`<form class="shred" autocomplete="off">
+    <label for="thought">생각 파쇄기<small role="status">저장하지 않아요</small></label>
+    <div><input id="thought" maxlength="120" placeholder="털어낼 생각 한 줄" spellcheck="false" required>
+    <button disabled>파쇄</button></div></form>`;
+  const form=panel.querySelector('form'),input=form.querySelector('input');
+  const button=form.querySelector('button'),status=form.querySelector('small');
+  input.oninput=()=>{
+    status.textContent='저장하지 않아요';
+    button.disabled=!input.value.trim();
+    input.parentElement.classList.remove('cut');
+  };
   form.onsubmit=e=>{
     e.preventDefault();
-    const name=input.value.trim(),state=dailyState();
-    if(!name||forTab(state).some(t=>t.name===name)){
-      error.textContent=name?'이미 목록에 있어요.':'할 일을 입력해 주세요.';
-      input.focus();return;
-    }
-    state.extra.unshift({tab:id,name,id:Date.now()});
-    expanded=forTab(state).filter(t=>!t.complete&&t.star).length>=3;
-    if(save(state)){toggleForm(false);add.focus({preventScroll:true})}
+    if(!input.value.trim())return;
+    input.value='';
+    input.blur();
+    button.disabled=true;
+    input.parentElement.classList.add('cut');
+    status.textContent='한 줄을 파쇄했어요';
   };
-  function draw(){
-    const state=dailyState();
-    if(day!==state.day)return renderDetail(id,panel.parentElement);
-    const tasks=forTab(state);
-    const pending=tasks.filter(t=>!t.complete).sort((a,b)=>Number(b.star)-Number(a.star)||Number(!!b.tab)-Number(!!a.tab));
-    const done=tasks.filter(t=>t.complete);
-    find('b').textContent=tasks.length&&!pending.length?'모두 완료!':done.length+' / '+tasks.length+' 완료';
-    find('progress').max=tasks.length||1;
-    find('progress').value=done.length;
-    find('.note').textContent=!tasks.length?'＋ 추가로 오늘 할 일을 적어 보세요.':
-      pending.length?'별표로 먼저 할 일을 맨 위에 고정하세요.':'완료 목록을 열어 체크를 취소할 수 있어요.';
-    list.replaceChildren();
-    function row(t){
-      const el=document.createElement('div');
-      el.className='taskRow';
-      el.innerHTML=`<label><input type="checkbox" ${t.complete?'checked':''} ${t.done!=null?'disabled':''}><span>${escapeText(t.name)}</span></label>`;
-      function change(field,on){
-        const state=dailyState();
-        state[field]=state[field].filter(k=>k!==t.key);
-        if(on)state[field].push(t.key);
-        save(state);
-      }
-      el.querySelector('input').onchange=e=>change('done',e.target.checked);
-      if(!t.complete){
-        const star=document.createElement('button');
-        star.innerHTML=icon('star');
-        star.setAttribute('aria-label',t.name+' 우선 고정');
-        star.setAttribute('aria-pressed',t.star);
-        star.onclick=()=>change('stars',!t.star);
-        el.append(star);
-      }
-      if(t.tab){
-        const remove=document.createElement('button');
-        remove.textContent='×';
-        remove.setAttribute('aria-label',t.name+' 삭제');
-        remove.onclick=()=>{
-          if(!confirm('“'+t.name+'” 할 일을 삭제할까요?'))return;
-          const state=dailyState();
-          state.extra=state.extra.filter(item=>item.id!==t.id);
-          for(const field of ['done','stars'])state[field]=state[field].filter(k=>k!==t.key);
-          save(state);
-        };
-        el.append(remove);
-      }
-      list.append(el);
-    }
-    pending.slice(0,expanded?pending.length:3).forEach(row);
-    function fold(text,open,action){
-      const b=document.createElement('button');
-      b.className='taskFold';
-      b.textContent=text+(open?' ⌃':' ⌄');
-      b.setAttribute('aria-expanded',open);
-      b.onclick=()=>{action();draw()};
-      list.append(b);
-    }
-    if(pending.length>3)fold(expanded?'접기':(pending.length-3)+'개 더 보기',expanded,()=>expanded=!expanded);
-    if(done.length)fold('완료 '+done.length+'개',showDone,()=>showDone=!showDone);
-    if(showDone)done.forEach(row);
-  }
-  panel.refresh=draw;
-  draw();
 }
 const homeRun=document.getElementById('homeRun');
 homeRun.refresh=()=>{
@@ -531,6 +473,8 @@ function renderRuns(c){
 }
 
 function goTab(id){
+  const thought=document.getElementById('thought');
+  if(thought)thought.value='';
   curTab=id;
   TABS.forEach(t=>document.getElementById('tab-'+t.id).className=t.id===id?'on':'');
   const home=document.getElementById('view-home'),det=document.getElementById('view-detail');
@@ -1181,9 +1125,8 @@ const refreshGarden=(function garden(){
     shimmer.play().catch(()=>{}); // Keep procedural waves if playback is unavailable.
     drawRipples(clock);
   };
-  window.addEventListener('storage',e=>{if(e.key==='life-os.daily'||!e.key){refresh();document.querySelector('.tasks')?.refresh()}});
+  window.addEventListener('storage',e=>{if(e.key==='life-os.daily'||!e.key){refresh()}});
   document.addEventListener('visibilitychange',()=>{
-    if(day!==today())document.querySelector('.tasks')?.refresh();
     refresh();playback();
   });
   setInterval(()=>{if(day!==today()){refresh();if(sections[curTab])goTab(curTab)}},60000);
