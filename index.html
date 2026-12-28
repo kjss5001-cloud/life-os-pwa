@@ -105,12 +105,18 @@ button.tile{appearance:none}
 .tile:disabled{cursor:default;opacity:1;-webkit-text-fill-color:currentColor}
 @media(max-width:360px){h1{font-size:20px}#mood{padding:5px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){#reef,#water:after{transition:none}}
-body:has(#pdf-view[open]){overflow:hidden}
-#pdf-view{margin:0;padding:0;border:0;width:100%;max-width:none;height:100dvh;max-height:none;background:#091321;color:white}
+html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-behavior:none}
+#pdf-view{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:none;margin:0;padding:0;border:0;width:100%;max-width:none;height:100dvh;max-height:none;background:#091321;color:white}
 #pdf-view[open]{display:flex;flex-direction:column}
 #pdf-view header{flex:none;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));font-size:15px}
-#pdf-back{background:var(--mint);color:#062236;font-size:16px;font-weight:750;min-height:46px;padding:0 18px;border:0;border-radius:14px}
-#pdf-view iframe{flex:1;min-height:0;width:100%;border:0;touch-action:pan-y;overscroll-behavior:contain}
+#pdf-view button{background:var(--mint);color:#062236;font-size:16px;font-weight:750;min-height:46px;padding:0 18px;border:0;border-radius:14px}
+#pdf-stage{grid-template:100% / 100%;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;contain:size;user-select:none;-webkit-user-select:none}
+#pdf-stage canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
+#pdf-stage a{color:var(--mint)}
+#pdf-controls{flex:none;display:flex;align-items:center;justify-content:center;gap:16px;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+#pdf-controls button{background:#20364b;color:var(--mint)}
+#pdf-controls button:disabled{opacity:.4;cursor:default}
+#pdf-count{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
 #mood small{display:block;color:var(--mint);font-size:11px}
 #mood[aria-pressed=true]{font-size:11px;line-height:1.3}
 #mood[aria-pressed=true] strong{font-size:12px}
@@ -493,10 +499,18 @@ const refreshGarden=(function garden(){
   const garden=$('garden'), sea=$('sea'), msg=$('pet-msg');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const levels=[
-    {speed:.6,green:.78,light:1.02,glow:0,reply:'천천히 같이 시작해 볼까?'},
-    {speed:.85,green:1,light:1.1,glow:.07,reply:'새 잎이 돋았어!'},
-    {speed:1.1,green:1.22,light:1.17,glow:.15,reply:'신난다! 같이 헤엄치자!'},
-    {speed:1.35,green:1.44,light:1.25,glow:.24,reply:'우리 정원이 활짝 피었어!'}
+    {period:7,green:.78,light:1.02,glow:0,name:'거품 쉼터',hint:'배를 쓰다듬어 봐요',
+      replies:{head:'쓰담쓰담… 눈이 감겨요',side:'간질간질, 몸이 기우뚱!',feet:'발끝만 살짝 꼼지락',belly:'두 손으로 배를 꼭 안았어요',water:'보글보글, 같이 떠 있을까요?'},
+      praise:['잠깐 숨을 골라도 좋아요','작은 일 하나로 시작해 봐요','여기서 같이 쉬어요']},
+    {period:6,green:1,light:1.1,glow:.07,name:'새싹 숲',hint:'발을 톡 눌러 봐요',
+      replies:{head:'고개를 쏙! 저 좀 컸나요?',side:'앗, 간지러워서 폴짝!',feet:'양발로 힘차게 첨벙!',belly:'배에 힘을 주고 통통!',water:'새잎 따라 톡톡 뛰어요!'},
+      praise:['첫걸음을 뗐네요!','한 잎씩 자라고 있어요','오늘도 한 뼘 가까워졌어요']},
+    {period:8,green:1.14,light:1.12,glow:.15,name:'물고기 길',hint:'물결을 톡 눌러 봐요',
+      replies:{head:'물속에서 고개를 쏙 내밀었어요!',side:'옆으로 휙, 물고기처럼!',feet:'물살을 가르며 슝!',belly:'잠수 끝! 배가 둥실 떠올라요',water:'물고기랑 잠수하고 왔어요!'},
+      praise:['벌써 절반이나 해냈어요!','이제 물살을 탈 줄 아네요','지금 흐름이 참 좋아요']},
+    {period:6,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'해달과 춤춰 봐요',
+      replies:{head:'고개 숙여 인사할게요!',side:'왼쪽 오른쪽, 같이 춤춰요!',feet:'발끝으로 박자를 맞춰요!',belly:'두 손 모아 마음을 보낼게요',water:'별빛 아래 한 바퀴 빙그르르!'},
+      praise:['덕분에 별꽃이 피었어요','오늘 해낸 일을 함께 축하해요!','여기까지 온 우리, 멋져요!']}
   ];
   let level=0,visible=false,timer,day,lastPraise;
   const today=seoulDay;
@@ -601,6 +615,60 @@ const refreshGarden=(function garden(){
       c.restore();
     }
   }
+  function habitat(c,t){
+    c.save();
+    const pulse=motion.matches?Number(!msg.hidden):greeting;
+    if(level===0){
+      for(let i=0;i<18;i++){
+        const x=(i%2?630:125)+95*sin(i*7+t),y=480-(i*137+t*27)%480;
+        const r=6+i%5*3+4*pulse;
+        c.lineWidth=2;c.strokeStyle='#acefff61';c.fillStyle='#92eaff12';
+        c.beginPath();c.arc(x,y,r,0,2*PI);c.fill();c.stroke();
+        c.strokeStyle='#eaffffbd';c.beginPath();c.arc(x,y,r*.74,3.6,4.6);c.stroke();
+      }
+    }else if(level===1){
+      for(const side of [-1,1]){
+        c.save();c.translate(427+side*245,433);c.scale(-side,1);
+        c.rotate(.08*sin(t*1.6+side));
+        c.strokeStyle='#58c69e';c.lineWidth=4;
+        c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-36,-92,9,-185);c.stroke();
+        for(let i=0;i<7;i++){
+          const dir=i%2?1:-1;
+          c.fillStyle=i%2?'#80eab7':'#3ab79b';
+          c.beginPath();c.ellipse(-16+dir*21+i*i*.46,-48-23*i,30,10,-dir*(.62+.18*pulse),0,2*PI);c.fill();
+        }
+        c.restore();
+      }
+    }else if(level===2){
+      for(let i=0;i<8;i++){
+        const dir=i<4?1:-1, x=(t*78+1030-i*79)%1030-88;
+        c.save();c.translate(dir>0?x:854-x,(dir>0?110:338)+29*sin(t*2+i*4));
+        c.scale(dir*(.65+i%3*.18),.82);
+        c.fillStyle=dir>0?'#73dedc':'#ffbc80';
+        c.beginPath();c.ellipse(0,0,25,11,0,0,2*PI);c.fill();
+        const tail=-38+4*sin(10*t+i);
+        c.beginPath();c.moveTo(-18,0);c.lineTo(tail,-12);c.lineTo(tail,12);c.fill();
+        c.fillStyle='#103455';c.beginPath();c.arc(13,-2,3,0,2*PI);c.fill();c.restore();
+      }
+    }else{
+      for(let i=0;i<12;i++){
+        c.save();c.translate((i%2?664:78)+i%6*23,318+60*sin(i*4));
+        c.rotate(.24*sin(t+i));c.fillStyle=i%3?'#ff93ba':'#a89aff';
+        for(let j=0;j<5;j++){
+          c.rotate(2*PI/5);c.beginPath();c.ellipse(0,-15,8,14,0,0,2*PI);c.fill();
+        }
+        c.fillStyle='#ffe999';c.beginPath();c.arc(0,0,8,0,2*PI);c.fill();c.restore();
+      }
+      c.fillStyle='#fff2ad';
+      for(let i=0;i<32;i++){
+        const x=88+i*137%680,y=400-(i*87+20*t)%350,r=(6+7*pulse)*(1+.6*sin(i+t*3));
+        c.beginPath();c.moveTo(x,y-r);c.quadraticCurveTo(x,y,x+r*.7,y);
+        c.quadraticCurveTo(x,y,x,y+r);c.quadraticCurveTo(x,y,x-r*.7,y);
+        c.quadraticCurveTo(x,y,x,y-r);c.fill();
+      }
+    }
+    c.restore();
+  }
   function ocean(t){
     // Offset adjacent scanlines together, keeping the roots of the kelp anchored.
     const c=water;
@@ -650,6 +718,7 @@ const refreshGarden=(function garden(){
       c.arc(x+12*sin(y+t*.7),(y-t*(6+14*z)%480+480)%480,.65+z*1.8,0,2*PI);c.fill();
     }
     c.restore();
+    habitat(c,t);
   }
   // Each new sheet has nine 418px cells. Register the wave by the torso
   // so the head can tilt without the feet sliding sideways.
@@ -657,6 +726,7 @@ const refreshGarden=(function garden(){
   // sqrt(35000 / sum(alpha / 255)) per source cell. Recompute if sheets change.
   // Equal visible area across poses, including foreshortened dive frames.
   const sizes={
+    float:[.7526,.7445,.7324,.7348,.7385,.7338,.7238,.7385,.7328],
     paddle:[0.9491,0.9495,0.9433,0.9542,0.9553,0.9473,0.9568,0.946,0.9397],
     wave:[0.7563,0.7594,0.7437,0.7427,0.745,0.761,0.742,0.7592,0.7592],
     dive:[0.8301,0.8293,0.8288,0.8279,0.8272,0.8259,0.8249,0.8234,0.8224,0.8205,0.8189,0.8177,
@@ -678,7 +748,20 @@ const refreshGarden=(function garden(){
     belly:[[0,0],[.48,1],[.92,8],[2.55,8],[3,1],[3.45,0]],
     water:[[0,0],[.38,1],[.68,2],[1,3],[1.38,4],[1.75,3],[2.12,4],[2.5,2],[2.9,1],[3.3,0]]
   };
-  let greeting=0,entry=0,transition=1;
+  // Each row selects the poses for the same five touch regions.
+  const tracks=[
+    {head:[0,1,2,3,2,1,0],side:[0,4,6,4,6,4,0],feet:[0,7,8,7,8,7,0],belly:[0,1,4,5,4,1,0],water:[0,1,2,4,5,7,0]},
+    {head:[0,1,2,1,2,1,0],side:[0,5,7,5,7,5,0],feet:[0,1,6,1,6,1,0],belly:[0,8,1,8,1,8,0],water:[0,2,6,2,6,2,0]},
+    null,
+    {head:[0,7,8,8,7,1,0],side:[0,2,6,2,6,2,0],feet:[0,4,3,4,3,4,0],belly:[0,5,8,8,8,5,0],water:[0,1,3,6,3,1,0]}
+  ];
+  tracks[2]=gestures;
+  for(const stage of tracks){
+    if(stage===gestures)continue;
+    for(const part in stage)stage[part]=stage[part].map((n,i)=>[i*.52,n]);
+  }
+  function gesture(){return tracks[level][reaction]}
+  let greeting=0,entry=0,transition=1,spinStart=-10;
   const weights=Array(9).fill(0);
   weights[0]=1;
   const offset={x:0,y:0,angle:0,kick:0};
@@ -687,6 +770,14 @@ const refreshGarden=(function garden(){
     // Frame 119 matches 4. Linger on the glide, then follow the original
     // dive and turn in sequence. Position and velocity wrap together.
     const a=phase*2*PI;
+    if(level===0)return {scene:'float',n:Math.round(4-4*cos(a)),x:427+46*sin(a),y:235+13*cos(2*a),roll:.12*sin(a)};
+    if(level===1){
+      const stroke=(phase*2)%1;
+      return {scene:'paddle',n:Math.floor(stroke*9),x:401-89*cos(a)+48*(ease(stroke*3)-stroke),
+        y:234+40*sin(a)-22*sin(2*a),roll:-.13*cos(a)};
+    }
+    if(level===3)return {scene:'wave',n:[0,1,2,3,4,6,4,3,2,1,5,8][Math.floor(phase*12)],
+      x:427+124*sin(a),y:224+39*sin(2*a),roll:.22*sin(2*a)};
     const t=phase-.3*sin(a)/(2*PI);
     const angle=2*PI*t-.2;
     return {
@@ -706,7 +797,7 @@ const refreshGarden=(function garden(){
       return;
     }
     // Follow the new pose from the actual visible mix, even during rapid taps.
-    const track=gestures[reaction];
+    const track=gesture();
     const t=Math.max(0,age-transition*.54*(1-entry));
     const end=track.findIndex(([time])=>time>t);
     const [a,i]=end<0?track.at(-1):track[end-1];
@@ -725,6 +816,18 @@ const refreshGarden=(function garden(){
       case 'head': angle=-.19*strength; y=7*strength; break;
       case 'belly': y=-16*sin(t*4)*strength; angle=.045*strength; break;
     }
+    if(level===0){
+      angle+=.22*strength;y+=17*strength;x-=23*strength;
+    }else if(level===1){
+      y+=27-46*Math.abs(sin(PI*t/.78))*strength;
+      leg+=.16*kick;
+    }else if(level===2){
+      x+=85*sin(t*2.5)*strength;
+      angle+=.17*cos(t*2.5)*strength;
+    }else{
+      x+=62*sway;y+=25+19*cos(t*9)*strength;
+      angle+=.24*sway;
+    }
     offset.x+=(x-offset.x)*follow;
     offset.y+=(y-offset.y)*follow;
     offset.angle+=(angle-offset.angle)*follow;
@@ -734,10 +837,12 @@ const refreshGarden=(function garden(){
     const still=motion.matches;
     const g=still?Number(!msg.hidden):greeting;
     const swim=swimming();
+    const arc=level===2?sin(PI*g):0;
+    const spin=level===3?2*PI*ease((clock-spinStart)/1.24):0;
     const x=swim.x+(427+offset.x-swim.x)*g;
-    const y=swim.y+(164+(still?0:3*sin(clock*2.5))+offset.y-swim.y)*g;
+    const y=swim.y+95*arc+((level===0?208:174)+(still?0:3*sin(clock*2.5))+offset.y-swim.y)*g;
     const [hx,hy,fx,fy]=swimAxis(swim.scene,swim.n);
-    const tilt=Math.atan2(fx-hx,fy-hy)*ease(g/.72);
+    const tilt=(swim.roll||0)*(1-g)+(level===1||level===2?Math.atan2(fx-hx,fy-hy)*ease(g/.72):0);
     const blend=ease((g-.55)/.35);
     paint.clearRect(0,0,512,384);
     // Add weighted premultiplied pixels so overlapping fur stays opaque.
@@ -770,8 +875,9 @@ const refreshGarden=(function garden(){
       paint.restore();
     }
     pose(swim.scene,swim.n,1-blend,tilt,0);
-    if(still&&blend)pose('wave',gestures[reaction][2][1],1,0,0);
-    else if(blend)weights.forEach((w,n)=>pose('wave',n,w*blend,offset.angle,offset.kick));
+    const response=level===0?'float':'wave';
+    if(still&&blend)pose(response,gesture()[2][1],1,0,0);
+    else if(blend)weights.forEach((w,n)=>pose(response,n,w*blend,offset.angle+spin,level?offset.kick:0));
     otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%)';
   }
   let lastOcean=-1;
@@ -783,7 +889,7 @@ const refreshGarden=(function garden(){
       clock+=dt;
       updateReaction(dt);
       if(clock-hello>=4.8&&!clips.loading){
-        phase=(phase+dt*(.85+.15*levels[level].speed)/8)%1;
+        phase=(phase+dt/levels[level].period)%1;
       }
       if(clock-lastOcean>=1/32){
         lastOcean=clock;
@@ -799,7 +905,7 @@ const refreshGarden=(function garden(){
     previous=0;
     if(!ready)return;
     if(motion.matches || !visible || document.hidden)clearRipples();
-    if(motion.matches){hello=-10;updateReaction(0);ocean(clock);render();return}
+    if(motion.matches){hello=spinStart=-10;updateReaction(0);ocean(clock);render();return}
     if(visible&&!document.hidden)frame=requestAnimationFrame(tick);
   }
   const clips={};
@@ -817,8 +923,8 @@ const refreshGarden=(function garden(){
   async function prepare(){
     reef.src='reef.webp';
     // Show the exact starting pose while the remaining sheets decode.
-    const first=loadSheet(0).then(()=>{clips.dive=true}).catch(()=>loadClip('paddle'));
-    await Promise.all([reef.decode(),loadClip('wave'),first]);
+    const first=loadSheet(0).then(()=>{clips.dive=true}).catch(()=>{clips.dive=false});
+    await Promise.all([reef.decode(),loadClip('wave'),loadClip('float'),loadClip('paddle'),first]);
     ocean(0);
     clips.loading=!!clips.dive;
     ready=true;
@@ -828,7 +934,6 @@ const refreshGarden=(function garden(){
     try{
       await Promise.all(Array.from({length:9},(_,i)=>loadSheet(i+1)));
     }catch{
-      await loadClip('paddle');
       clips.dive=false;
     }finally{
       clips.loading=false;
@@ -845,11 +950,18 @@ const refreshGarden=(function garden(){
     const tasks=DATA.today||[];
     const completed=tasks.filter(t=>typeof t==='string'?done.has(t):t.done??done.has(t.name));
     const total=tasks.length?Math.round(100*completed.length/tasks.length):0;
+    const old=level;
     level=Math.min(3,Math.floor(total/25));
     const stage=levels[level];
     sea.style.setProperty('--growth',[24,37,54,78][level]+'%');
     for(const key of ['green','light','glow'])sea.style.setProperty('--'+key,stage[key]);
-    $('pet-state').textContent='바다 정원 · '+['잔잔한 바다','새 잎이 났어요','푸른 물결','활짝 핀 정원'][level];
+    $('pet-state').textContent=(level+1)+'단계 · '+stage.name;
+    $('hint').textContent=stage.hint;
+    if(old!==level){
+      phase=0;hello=spinStart=-10;updateReaction(0);clearTimeout(timer);
+      msg.hidden=true;clearRipples();
+      if(ready){ocean(clock);render()}
+    }
   }
   // Head and hind feet in quarter-size dive frames, sampled every five frames.
   const diveAxis=[
@@ -861,6 +973,7 @@ const refreshGarden=(function garden(){
     [79,43,40,62],[82,42,35,64],[85,41,33,67],[83,37,32,68]
   ];
   function swimAxis(scene,n){
+    if(scene==='float')return [84,30,39,66];
     if(scene!=='dive')return [88,39,36,58];
     const i=Math.floor(n/5),next=diveAxis[i+1]||diveAxis[i];
     return diveAxis[i].map((v,j)=>v+(next[j]-v)*(n%5)/5);
@@ -890,14 +1003,13 @@ const refreshGarden=(function garden(){
     if(along>len*.82)return 'feet';
     return Math.abs(u*dy-v*dx)/len>9?'side':'belly';
   }
-  const replies={head:'쓰담쓰담, 기분 좋아요!',side:'앗, 옆구리 간지러워요!',feet:'발로 첨벙첨벙!',belly:'포근한 배에 손이 닿았어요!',water:null};
   let reaction='water',press;
   garden.onpointerdown=e=>{
     if(e.isPrimary)press={x:e.clientX,y:e.clientY,part:hitPart(e.clientX,e.clientY)};
   };
   garden.onpointercancel=()=>{press=null};
   function message(){
-    const pool=[['오늘은 조금 쉬어가도 괜찮아요','천천히 가도 돼요','여기서 기다릴게요'],['조금씩 채워가고 있어요','좋은 흐름이에요','하나씩 해내고 있어요'],['잘하고 있어요!','오늘 멋져요!','정원이 푸릇해졌어요'],['정말 잘했어요!','완벽한 하루예요!','해달이 신났어요!','우리 정원 활짝 피었어요!']][level];
+    const pool=levels[level].praise;
     const choices=pool.filter(line=>line!==lastPraise);
     lastPraise=choices[Math.floor(Math.random()*choices.length)];
     // A second tap updates the caption without flashing it off and on.
@@ -906,12 +1018,12 @@ const refreshGarden=(function garden(){
     msg.hidden=true;
     void msg.offsetWidth;
     msg.hidden=false;
-    msg.textContent=replies[reaction]||'안녕! '+levels[level].reply;
+    msg.textContent=levels[level].replies[reaction];
     const line=document.createElement('span');
     line.textContent=lastPraise;
     if(reaction==='water')msg.append(line);
     clearTimeout(timer);
-    timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches)render()},4800);
+    timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches){ocean(clock);render()}},4800);
   }
   garden.onclick=e=>{
     const pool=sea.getBoundingClientRect();
@@ -926,11 +1038,12 @@ const refreshGarden=(function garden(){
       const turn=swimming().n;
       transition=clips.dive&&turn>=36&&turn<=64?1.35:.85;
     }
+    if(level===3&&clock-spinStart>=1.24)spinStart=clock+(greeting>.8?0:.88);
     entry=greeting;
     hello=clock;
     if(!ready)return;
     if(motion.matches){
-      render();
+      ocean(clock);render();
       return;
     }
     render();
@@ -964,20 +1077,127 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
     <button type="button" id="pdf-back" autofocus>← 뒤로가기</button>
     <strong id="pdf-title">게임 개발 보고서</strong>
   </header>
-  <iframe title="게임 개발 보고서 PDF"></iframe>
+  <div id="pdf-stage"></div>
+  <div id="pdf-controls">
+    <button type="button" id="pdf-prev" disabled>‹ 이전</button>
+    <span id="pdf-count" aria-live="polite"></span>
+    <button type="button" id="pdf-next" disabled>다음 ›</button>
+  </div>
 </dialog>
 <script>
 const report=document.getElementById('report');
 const viewer=document.getElementById('pdf-view');
-const pdf=viewer.querySelector('iframe');
+const stage=document.getElementById('pdf-stage');
+const prev=document.getElementById('pdf-prev');
+const next=document.getElementById('pdf-next');
+const count=document.getElementById('pdf-count');
+const pdfBase='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/';
+let loading,doc,rendering,gesture,pageNo=1,revision=0;
+
+function updateControls(){
+  prev.disabled=!doc||pageNo<=1;
+  next.disabled=!doc||pageNo>=doc.numPages;
+  count.textContent=doc?pageNo+' / '+doc.numPages:'';
+}
+function showPdfError(){
+  const link=document.createElement('a');
+  link.href=report.href;
+  link.textContent='불러오기 실패 · PDF 원본 열기';
+  stage.replaceChildren(link);
+}
+async function drawPage(){
+  if(!doc||!stage.clientWidth||!stage.clientHeight)return;
+  const id=++revision;
+  rendering?.cancel();
+  try{
+    const page=await doc.getPage(pageNo);
+    if(id!==revision)return;
+    const base=page.getViewport({scale:1});
+    const scale=Math.min(stage.clientWidth/base.width,stage.clientHeight/base.height);
+    const viewport=page.getViewport({scale:scale*Math.min(devicePixelRatio,3)});
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.ceil(viewport.width);
+    canvas.height=Math.ceil(viewport.height);
+    canvas.setAttribute('aria-label','게임 개발 보고서 '+pageNo+'쪽');
+    rendering=page.render({canvasContext:canvas.getContext('2d'),viewport});
+    await rendering.promise;
+    // Keep the previous page visible until the new one is fully painted.
+    if(id===revision)stage.replaceChildren(canvas);
+  }catch(error){
+    if(id===revision)showPdfError();
+  }finally{
+    if(id===revision)rendering=null;
+  }
+}
+new ResizeObserver(drawPage).observe(stage);
+async function openReport(){
+  const id=++revision;
+  pageNo=1;
+  updateControls();
+  stage.textContent='보고서 불러오는 중…';
+  viewer.showModal();
+  try{
+    const lib=await import(pdfBase+'pdf.min.mjs');
+    if(id!==revision)return;
+    lib.GlobalWorkerOptions.workerSrc=pdfBase+'pdf.worker.min.mjs';
+    loading=lib.getDocument({url:report.href,isEvalSupported:false});
+    const loaded=await loading.promise;
+    if(id!==revision)return;
+    doc=loaded;
+    updateControls();
+    drawPage();
+  }catch(error){
+    if(id===revision)showPdfError();
+  }
+}
+function turnPage(delta){
+  if(!doc||pageNo+delta<1||pageNo+delta>doc.numPages)return;
+  pageNo+=delta;
+  updateControls();
+  drawPage();
+}
+prev.onclick=()=>turnPage(-1);
+next.onclick=()=>turnPage(1);
+window.addEventListener('keydown',e=>{
+  if(!viewer.open)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();
+    turnPage(e.key==='ArrowRight'?1:-1);
+  }
+});
+stage.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0){gesture=null;return}
+  stage.setPointerCapture(e.pointerId);
+  gesture=e;
+};
+stage.onpointercancel=()=>gesture=null;
+stage.onpointerup=e=>{
+  if(gesture?.pointerId!==e.pointerId)return;
+  const dx=e.clientX-gesture.clientX,dy=e.clientY-gesture.clientY;
+  gesture=null;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)turnPage(dx<0?1:-1);
+};
 report.addEventListener('click',e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();
-  viewer.showModal();
-  pdf.src=report.href+'#page=1&view=FitH';
+  history.pushState({pdfReport:true},'');
+  openReport();
 });
-document.getElementById('pdf-back').onclick=()=>viewer.close();
-viewer.onclose=()=>pdf.removeAttribute('src');
+document.getElementById('pdf-back').onclick=()=>history.back();
+viewer.oncancel=e=>{e.preventDefault();history.back()};
+window.addEventListener('popstate',()=>{
+  if(history.state?.pdfReport){
+    if(!viewer.open)openReport();
+  }else if(viewer.open){
+    ++revision;
+    rendering?.cancel();
+    loading?.destroy();
+    loading=doc=rendering=gesture=null;
+    stage.replaceChildren();
+    viewer.close();
+  }
+});
+if(history.state?.pdfReport)openReport();
 </script>
 </body>
 </html>
