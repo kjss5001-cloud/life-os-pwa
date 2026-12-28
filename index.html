@@ -769,7 +769,7 @@ function show(){
     document.getElementById('d2').className=idx===1?'on':'';
   };
 }
-fetch('data.json').then(r=>r.json()).then(d=>{
+fetch('data.json?v='+new Date().toISOString().slice(0,10)).then(r=>r.json()).then(d=>{
   DATA=d;dashboard();homeRun.refresh();if(curTab!=="home")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
 
 }).catch(()=>{DATA.failed=true;dashboard();if(sections[curTab]||curTab==="auto"||curTab==="life")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
@@ -1344,6 +1344,46 @@ const refreshGarden=(function garden(){
     return (data[i]*(1-u)+data[i+4]*u)*(1-v)+(data[j]*(1-u)+data[j+4]*u)*v;
   }
   const offsetsX=new Float32Array(cols*rows),offsetsY=new Float32Array(cols*rows);
+  // Center of the face (or skull when facing away), in canvas pixels
+  // relative to travel. The touch targets follow the neck on some turns.
+  const turnFaces=[
+    {197:[70,-42],218:[-102,10],219:[-100,12],220:[-96,18],221:[-92,22],
+     222:[-78,32],223:[-48,38],224:[-22,35],225:[4,26],226:[32,10],
+     236:[70,-42],237:[70,-42],238:[70,-42],239:[70,-42]},
+    {128:[98,-33],129:[101,-38],130:[103,-42],131:[108,-47],132:[104,-42],
+     133:[104,-46],134:[94,-59],135:[75,-75],136:[45,-84],137:[3,-84],
+     138:[-34,-79],139:[-62,-68],140:[-86,-48],141:[-98,-33],142:[-103,-12],
+     143:[-94,1],144:[-86,16],145:[-63,25],146:[-20,23],147:[18,9],
+     148:[45,-11],149:[55,-17],150:[66,-23],151:[70,-30],152:[71,-32],
+     153:[73,-36],154:[74,-39],155:[74,-40],156:[74,-42]},
+    {205:[64,-34],229:[-96,-40],230:[-81,-32],231:[-61,-21],232:[-15,-22],
+     233:[19,-20],234:[40,-27],235:[55,-34],236:[62,-40],237:[64,-40],
+     238:[64,-40],239:[64,-40]},
+    {128:[79,-2],129:[95,2],130:[107,3],131:[119,1],132:[115,-10],
+     133:[107,-23],134:[85,-40],135:[46,-49],136:[-13,-54],137:[-45,-47],
+     138:[-79,-30],140:[-115,-13],141:[-116,-7],142:[-110,-5],143:[-91,-6],
+     144:[-65,-18],145:[-29,-23],146:[25,-27],147:[51,-31],148:[67,-36],
+     149:[80,-45],150:[85,-51],151:[88,-54],152:[89,-54],153:[89,-55],
+     154:[89,-56],155:[89,-57],156:[89,-58]}
+  ];
+  function translateFace(next,t){
+    const faces=turnFaces[level],p=faces[anchor[0]],q=faces[next[0]];
+    if(!p||!q)return;
+    const x=anchor[1]?-p[0]:p[0],end=next[1]?-q[0]:q[0];
+    const vx=(end-x)*resolution,vy=(q[1]-p[1])*resolution;
+    const cx=W/2+x*resolution+t*vx,cy=H/2+p[1]*resolution+t*vy;
+    // Include a tile diagonal around the 60px core so all four bilinear
+    // samples agree. Fade into the body's flow outside the cheeks.
+    const radius=60*resolution+8*Math.SQRT2,fade=68*resolution;
+    for(let i=0;i<cols*rows;i++){
+      const dx=8*(i%cols)+4-cx,dy=8*(i/cols|0)+4-cy;
+      const distance=Math.sqrt(dx*dx+dy*dy);
+      if(distance>=radius+fade)continue;
+      const weight=ease(Math.max(0,(distance-radius)/fade));
+      offsetsX[i]=vx+(offsetsX[i]-vx)*weight;
+      offsetsY[i]=vy+(offsetsY[i]-vy)*weight;
+    }
+  }
   function interpolate(next,t,px,py){
     const a=pixels(anchor),b=pixels(next),{dx:flowX,dy:flowY,tiles}=motionField(a,b);
     const src=a.data,dst=b.data,out=output.data;
@@ -1372,6 +1412,8 @@ const refreshGarden=(function garden(){
         offsetsY[i]=guide(offsetsY[i],8*(i/cols|0)+4,a.top+u*t,a.bottom+d*t,u,d);
       }
     }
+    // Include the glide between the two pivots, even on non-pivot frames.
+    translateFace(next,t);
     let mass=0,mx=0,my=0;
     out.fill(0);
     for(const tile of tiles){
