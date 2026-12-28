@@ -887,6 +887,42 @@ const refreshGarden=(function garden(){
     if(weight>=.5)current={id,flip,px,py,angle};
     return true;
   }
+  // Local landmarks at changes of heading. Interpolate within each take only.
+  const poseKeys=[
+    [[197,96,-54,-145,59,45,64],[203,118,-9,-142,42,43,66]],
+    [[124,110,25,-85,-60,32,80],[132,118,-41,-131,45,58,54]],
+    [[205,96,-54,-145,59,45,64],[210,131,8,-140,24,58,45]],
+    [[108,103,-52,-151,41,33,-39],[113,91,-103,-89,130,25,-50],
+     [116,118,8,-142,70,12,-49],[119,32,104,-126,-102,104,0],
+     [121,-58,112,9,-129,-54,-29],[123,-82,52,103,-89,36,91],
+     [125,-59,20,121,-49,-10,109],[128,108,5,-136,0,55,59]]
+  ];
+  const pivotKeys=[
+    [[215,-127,-9,146,34,-45,55],[221,-118,16,131,2,-41,68],
+     [224,-40,49,78,-67,25,88],[225,27,42,8,-55,-48,88],
+     [235,99,-48,-135,48,44,66],[239,96,-54,-145,59,45,64]],
+    [[132,118,-41,-131,45,58,54],[135,93,-73,-79,92,83,29],
+     [138,-44,-110,10,132,100,-68],[141,-113,-37,117,65,-48,56],
+     [144,-113,5,138,20,-44,66],[146,-53,35,109,13,-33,115],
+     [147,-12,39,115,-58,-72,86],[148,63,-7,62,-103,-123,46],
+     [150,94,-26,-128,37,27,70],[156,96,-54,-145,59,45,64]],
+    [[224,-116,-42,135,46,-46,49],[230,-99,-19,140,43,-42,58],
+     [232,-23,-22,112,39,-39,88],[234,51,-34,-16,52,-26,93],
+     [239,96,-54,-145,59,45,64]],
+    [[128,108,5,-136,0,55,59],[134,98,-54,-133,61,75,47],
+     [137,-14,-92,-56,112,81,23],[140,-114,-23,134,63,-35,67],
+     [144,-106,7,139,0,-44,77],[146,-24,25,125,-57,-56,90],
+     [147,66,-37,-102,98,-120,-53],[149,77,-24,-119,34,17,74],
+     [152,111,-65,-164,35,13,-36],
+     [156,105,-50,-157,34,16,-35]]
+  ];
+  function calibrate(keys){
+    for(let i=1;i<keys.length;i++){
+      const [first,...a]=keys[i-1],[end,...b]=keys[i];
+      for(let id=first;id<=end;id++)
+        clips.marks[id]=a.map((v,j)=>v+(b[j]-v)*(id-first)/(end-first));
+    }
+  }
   function point(e){
     const box=sea.getBoundingClientRect();
     if(!current||!box.width)return;
@@ -897,12 +933,21 @@ const refreshGarden=(function garden(){
     const dx=((u-px)*cos+(v-py)*sin)*(flip?-1:1)/pupScale;
     const dy=((v-py)*cos-(u-px)*sin)/pupScale;
     let part;
-    if(paint.getImageData(u,v,1,1).data[3]>64){
-      const [hx,hy,fx,fy,ax,ay]=clips.marks[id];
-      const near=(a,b,w,h)=>((dx-a)/w)**2+((dy-b)/h)**2<=1;
-      if(near(hx,hy,87,77))part='head';
-      else if(near(fx,fy,58,42)||near(ax,ay,49,34))part='feet';
+    const [hx,hy,fx,fy,ax,ay]=clips.marks[id];
+    const near=(a,b,w,h)=>((dx-a)/w)**2+((dy-b)/h)**2<=1;
+    const spread=level===3&&(id<110||id>=152);
+    const kicking=(level===1&&id>=14&&id<=30)||(level===2&&id>=23&&id<=32);
+    const foot=near(fx,fy,68,58)||near(ax,ay,49,40)||
+      (spread&&near(-162,18,58,88))||(kicking&&near(-35,108,46,34));
+    // Allow a small margin beside toes, only if a visible pixel is nearby.
+    const pad=foot?Math.min(18,Math.ceil(5*854/box.width)):0;
+    const pixels=paint.getImageData(u-pad,v-pad,2*pad+1,2*pad+1).data;
+    for(let i=3;i<pixels.length;i+=4){
+      if(pixels[i]<=64)continue;
+      if(foot&&!near(hx,hy,65,56))part='feet';
+      else if(near(hx,hy,87,77))part='head';
       else part='belly';
+      break;
     }
     return {u,v,part};
   }
@@ -913,21 +958,16 @@ const refreshGarden=(function garden(){
     }
     x=tx;y=ty;
   }
-  function shellCut(prior,part){
+  function shellCut(part){
     const [entry,start,end]=shellTakes[level];
-    if(prior==='swim')append(left?'settleLeft':'settleRight');
-    // Route through the touched pose and retrace its filmed transition on release.
-    if(!active&&!prior)append('idle_'+part);
-    const from=active||(prior?'idle':part);
-    if(from!==entry)append(from+'_'+entry);
+    if(part!==entry)append(part+'_'+entry);
     const length=Math.abs(end-start),direction=Math.sign(end-start);
     // Follow the same take back to its entry pose before the next queued cut.
     for(let j=0;j<=length*2;j++){
       const id=start+direction*Math.min(j,length*2-j);
       queue.push([id,left,x,y,j/(length*2)]);
     }
-    if(from!==entry)append(entry+'_'+from);
-    active=from==='idle'?null:from;
+    if(part!==entry)append(entry+'_'+part);
     queue.shell=true;
   }
   // Some embedded WebPs have missing pixels inside the silhouette.
@@ -953,6 +993,21 @@ const refreshGarden=(function garden(){
       result.leftSwim=stroke(source.leftSwim.slice(1).map(([id])=>id),1);
       result.settleLeft=source.settleLeft.filter(([id])=>id!==139);
     }
+    // Manual travel ends facing the requested side. Recover using the
+    // matching profile, mirrored by append(), before a stationary action.
+    const fixed=ids=>ids.map(id=>[id,0,0]);
+    const rest=[[202,201,200,199,198,197],[151,152,153,154,155,156],
+                [209,208,207,206,205],[150,151,152,153,154,155,156]][level];
+    result.settleLeft=fixed(rest);
+    result.settleRight=level===0||level===2?result.swim.slice(-1):
+      fixed(level===1?[131,130,...rest]:[133,132,131,130,...rest]);
+    result.launch=fixed([...rest].reverse());
+    result.rest=fixed([rest.at(-1)]);
+    result.glide=level===1?stroke([128,129,130,131,132],0):result.swim;
+    if(level===1||level===3){
+      result.pivotEnd=result.leftSwim.filter(([id])=>id<142);
+      result.glideLeft=stroke([142,143,144],1);
+    }else result.glideLeft=result.leftSwim;
     return result;
   }
   let route,phase,anchor,turnIds;
@@ -1017,12 +1072,14 @@ const refreshGarden=(function garden(){
       phase=null;
     }
     const prior=previous;previous=null;
-    if(tap?.shell&&shellDay===day){
-      shellCut(prior,tap.part);
-    }else if(tap?.part){
+    const horizontal=tap&&!tap.part&&Math.abs(tap.v-y)<=Math.abs(tap.u-x);
+    if(prior==='swim'&&!horizontal)append(left?'settleLeft':'settleRight');
+    if(prior==='turn'&&!horizontal)append(left?'settleLeft':'rest');
+    if(tap?.part){
       const part=tap.part;
       append((active||'idle')+'_'+part);
       active=part;
+      if(tap.shell&&shellDay===day)shellCut(part);
     }else if(active){
       append(active+'_idle');
       active=null;
@@ -1031,17 +1088,24 @@ const refreshGarden=(function garden(){
       const dx=tap.u-x,dy=tap.v-y;
       if(Math.abs(dy)>Math.abs(dx)){
         append(dy<0?'up':'down',x,Math.max(184,Math.min(296,tap.v)));
+        if(level===3&&dy>=0)append('settleLeft');
       }else{
         const toLeft=dx<0;
         if(toLeft!==left){
+          if(!prior&&(level===1||level===3))append('launch');
           append(prior==='swim'?(left?'moveTurnBack':'moveTurn'):(left?'returnTurn':'turn'));
           left=toLeft;
+          if(left&&clips.pivotEnd)append('pivotEnd');
+          // A touch during the pivot can replace the planned glide.
+          previous='turn';
+          waiting=tap;
+        }else{
+          if(!prior&&(left||level===1||level===3))append('launch');
+          previous='swim';
+          append(left?'glideLeft':'glide',Math.max(245,Math.min(609,tap.u)),y);
         }
-        previous='swim';append(left?'leftSwim':'swim',Math.max(245,Math.min(609,tap.u)),y);
       }
-    }else if(prior==='swim'){
-      append(left?'settleLeft':'settleRight');
-    }else cruise();
+    }else if(!prior)cruise();
     if(exit)bridge(...exit);
   }
   function step(){
@@ -1133,20 +1197,20 @@ const refreshGarden=(function garden(){
         msg.hidden=false;
       }
       timer=setTimeout(()=>{msg.hidden=true;if(motion.matches)draw([clips.idle[0][0],left,x,y])},3200);
-      if(gift&&!tap.shell){
-        waiting=null;
-        return;
-      }
     }
     waiting=tap;
     if(motion.matches){
       queue=[];
-      if(!tap.part)active=null;
+      active=previous=null;
       nextCut();
+      if(previous==='turn'){
+        queue=[];
+        nextCut();
+      }
       anchor=tap.shell?queue.find(sample=>sample[4]===.5):queue.at(-1);
       draw(anchor);
       queue=[];
-      active=null;
+      active=previous=waiting=null;
     }
   }
   garden.onpointerdown=e=>{if(e.isPrimary)press=point(e)};
@@ -1163,6 +1227,9 @@ const refreshGarden=(function garden(){
     if(level===next&&(!shellDay||shellDay===day))return;
     shellDay=null;
     level=next;stage=levels[level];clips=swimClips(cuts[level]);
+    if(level===3)calibrate([[46,112,-58,-164,35,14,-32],[108,103,-52,-151,41,23,-39]]);
+    calibrate(poseKeys[level]);
+    calibrate(pivotKeys[level]);
     $('pet-state').textContent=stage.name;
     $('hint').textContent=stage.hint;
     clearTimeout(timer);msg.hidden=true;
