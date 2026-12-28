@@ -113,6 +113,37 @@ body:has(#pdf-view[open]){overflow:hidden}
 #pdf-view header{flex:none;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));font-size:15px}
 #pdf-back{background:var(--mint);color:#062236;font-size:16px;font-weight:750;min-height:46px;padding:0 18px;border:0;border-radius:14px}
 #pdf-view iframe{flex:1;min-height:0;width:100%;border:0;touch-action:pan-y;overscroll-behavior:contain}
+#rainToggle{display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid var(--line);border-radius:14px;background:#11283c;color:#def2ff;padding:12px;margin-top:10px;font-size:13px}
+#rainToggle b,.period b,.taskHead b{color:var(--mint);font-size:12px}
+#rainPanel{margin:6px 0 0;padding:12px}
+.hours{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:4px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums;padding-bottom:6px}
+.hour{flex:1 0 48px;scroll-snap-align:start;display:grid;gap:5px;padding:7px 0;background:#ffffff05;border-radius:10px}
+.hour.wet{background:#59bdff16}
+.hour small{color:var(--muted);font-size:11px}
+.hour i{display:flex;height:44px;align-items:end;justify-content:center;border-bottom:1px solid #ffffff26}
+.hour i:after{content:"";width:15px;height:var(--bar);border-radius:5px 5px 0 0;background:linear-gradient(var(--mint),#409af3)}
+.hour span,.clock{color:#94d5ff}
+.detailLink{margin-bottom:10px}
+.detailLink:before{content:'›';float:right;color:var(--muted);font-size:19px}
+.taskHead,.period{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
+.tasks{margin-top:16px}
+.tasks progress{width:100%;height:6px;accent-color:var(--mint);margin:12px 0}
+.tasks label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color:white;line-height:1.6}
+.tasks input{width:19px;height:19px;margin:0;flex:none;accent-color:var(--mint)}
+.tasks input:checked+span{text-decoration:line-through;color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.filters button{font-size:12px;border:1px solid var(--line);background:#14283b;color:#daeaff;border-radius:14px;padding:9px}
+.filters [aria-pressed=true]{background:var(--mint);color:#082032}
+.period{margin-bottom:6px}
+.run{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:9px;padding:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.run small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
+.clock{font-size:13px;font-variant-numeric:tabular-nums;font-weight:600}
+.status{font-size:11px;text-align:center;color:#b3c8de}
+.status svg{display:block;margin:0 auto 3px;padding:6px;border-radius:11px;width:30px;height:30px;background:#a2c2df20}
+.status.ok{color:var(--mint)}
+.status.ok svg{background:#53f2b920}
+.status.warn{color:#ffbf85}
+.status.warn svg{background:#ff993322}
 </style>
 </head>
 <body>
@@ -121,6 +152,8 @@ body:has(#pdf-view[open]){overflow:hidden}
   <div><div class="sub" id="mood-time"></div><h1>현준의 Life OS</h1></div>
   <button id="mood" aria-live="polite" disabled>날씨 불러오는 중…</button>
 </header>
+<button id="rainToggle" disabled>강수 예보 불러오는 중…</button>
+<section class="card" id="rainPanel" hidden></section>
 
 <button id="garden" aria-label="해달에게 인사하고 응원 듣기" aria-describedby="pet-state">
   <span id="sea" aria-hidden="true"><span id="water"><canvas id="reef" width="854" height="480"></canvas></span><canvas id="otter" width="512" height="384"></canvas><canvas id="ripples" width="854" height="480"></canvas></span>
@@ -163,6 +196,8 @@ const TABS=[
  {id:'auto',icon:'⚙️',name:'자동화'},
 ];
 const paths={
+ unknown:'M5 12H19',
+ alert:'M12 4V14M12 19V20',
  report:'M5 2H14L19 7V22H5ZM14 2V7H19M9 12H15M9 16H15',
  reels:'M3 4H21V20H3ZM3 9H21M7 4L10 9M14 4L17 9M10 12V17L15 14.5Z',
  date:'M12 21 4 13C-2 6 7 0 12 7C17 0 26 6 20 13Z',
@@ -195,6 +230,82 @@ document.getElementById('tabs').innerHTML=TABS.map(t=>
  ?`<button id="tab-${t.id}" onclick="location.href='${TAB_HREF[t.id]}'"><b>${icon(t.id)}</b>${t.name}</button>`
  :`<button id="tab-${t.id}" onclick="goTab('${t.id}')"><b>${icon(t.id)}</b>${t.name}</button>`).join('');
 
+const escapeText=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const seoulDay=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+const sections={
+  schedule:[['date','데이트'],['travel','여행'],['outfit','코디','shirt']],
+  cleanup:[['saved','저장 게시물'],['mail','메일'],['sites','사이트 탈퇴']]
+};
+function renderDetail(id,c){
+  const info=DATA[id],schedule=id==='schedule';
+  if(!info){c.textContent=DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…';return}
+  const links=sections[id].map(([key,title,symbol])=>{
+    const [main,...rest]=(info[key]||'정보 없음').split(/<br\s*\/?>/i);
+    return `<a class="tile detailLink" href="${TILES[schedule?0:1].href}?tab=${key}">${icon(symbol||key)}${title}<small>${escapeText(main)}</small><span class="st">${rest.map(escapeText).join('<br>')}</span></a>`;
+  }).join('');
+  const match=schedule?/데이트|코디|여행|항공|도쿄|숙소|일정/:/메일|탈퇴|사이트|게시물|보관함/;
+  const tasks=(DATA.today||[]).map(t=>typeof t==='string'?{name:t}:t).filter(t=>match.test(t.name));
+  const day=seoulDay();
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem('life-os.daily'))}catch{}
+  const done=new Set(saved?.day===day&&Array.isArray(saved.done)?saved.done:[]);
+  c.innerHTML=`<div class="who">${escapeText(info.when)}</div>`+links+`
+    <section class="card tasks"><div class="taskHead">오늘 할 일<b></b></div>
+    <progress aria-label="완료율" max="${tasks.length||1}"></progress>
+    ${tasks.map(t=>`<label><input type="checkbox" ${(t.done??done.has(t.name))?'checked':''} ${t.done!=null?'disabled':''}><span>${escapeText(t.name)}</span></label>`).join('')}
+    <div class="note">${tasks.length?'체크하면 바다 정원에 반영돼요.':'오늘 등록된 할 일이 없어요.'}</div></section>`;
+  const panel=c.querySelector('.tasks');
+  function update(){
+    const count=panel.querySelectorAll(':checked').length;
+    panel.querySelector('progress').value=count;
+    panel.querySelector('b').textContent=tasks.length?count+' / '+tasks.length+' 완료':'';
+  }
+  panel.querySelectorAll('input').forEach((el,i)=>el.onchange=()=>{
+    if(day!==seoulDay())return renderDetail(id,c);
+    if(el.checked)done.add(tasks[i].name);else done.delete(tasks[i].name);
+    try{localStorage.setItem('life-os.daily',JSON.stringify({day,done:[...done]}))}
+    catch{el.checked=!el.checked;panel.querySelector('.note').textContent='이 기기에 저장하지 못했어요.';return}
+    update();refreshGarden();
+  });
+  update();
+}
+function renderRuns(c){
+  const items=DATA.automation_groups?.flatMap(g=>g.items)??DATA.automation;
+  if(!items){c.textContent=DATA.failed?'자동화를 불러오지 못했어요.':'불러오는 중…';return}
+  const states=new Map((DATA.automation||[]).map(a=>[a.name.replace(/^\[.*?\]\s*/,''),a.state]));
+  const aliases={'오늘의 종합·발견 갱신':'오늘의 종합 갱신','데이트 코스 추천':'데이트·코디 추천','코디 추천':'데이트·코디 추천','저장 게시물 자동 분류':'저장 게시물 분류','저장 게시물 보관함 갱신':'보관함 갱신'};
+  const groups=['오전','오후','저녁·밤','반복·상시','주간·수시'].map(title=>({title,rows:[]}));
+  for(const item of items){
+    const name=plainName(item.name),when=item.when||'';
+    const state=item.state||states.get(aliases[name]||name)||'미확인';
+    const times=when.match(/\d{1,2}:\d{2}/g)||[];
+    const add=(i,time,detail)=>groups[i].rows.push({time,detail,name,state,desc:item.desc});
+    const range=/[~–-]/.test(when);
+    if(!times.length||range||when.includes('마다')){
+      const recurring=/마다|매시간|상시|자동/.test(when)||range;
+      add(recurring?3:4,'',when);
+    }
+    if(!range)times.forEach((time,i)=>{
+      const hour=Number(time.split(':')[0]);
+      const part=when.split('·').find(s=>s.includes(time))||'';
+      const day=when.match(/매일|[월화수목금토일]요일|[월화수목금토일]·[월화수목금토일]/)?.[0];
+      add(hour<12?0:hour<18?1:2,time.padStart(5,'0'),[day,part.split(time)[1]?.trim()].filter(Boolean).join(' '));
+    });
+  }
+  const active=groups.filter(g=>g.rows.length);
+  const cards=active.map(g=>`<section class="card runs"><div class="period">${g.title}<b>${g.rows.length}건</b></div>`+
+    g.rows.sort((a,b)=>a.time.localeCompare(b.time)).map(r=>{
+      const tone=r.state==='정상'?'ok':r.state==='미확인'?'':'warn';
+      return `<div class="run"><div class="clock">${r.time||icon('auto')}</div><div><strong>${escapeText(r.name)}</strong><small>${[r.detail,r.desc].filter(Boolean).map(escapeText).join(' · ')}</small></div><div class="status ${tone}">${icon(tone==='ok'?'check':tone?'alert':'unknown')}${escapeText(r.state)}</div></div>`;
+    }).join('')+'</section>').join('');
+  c.innerHTML=`<div class="sub">자동화 ${items.length}개 · 여러 번 실행되는 항목은 시각별로 표시</div><div class="filters">${['전체',...active.map(g=>g.title)].map((name,i)=>`<button aria-pressed="${i===0}">${name}</button>`).join('')}</div>`+cards;
+  const buttons=c.querySelectorAll('.filters button');
+  buttons.forEach((btn,i)=>btn.onclick=()=>{
+    buttons.forEach(b=>b.setAttribute('aria-pressed',b===btn));
+    c.querySelectorAll('.runs').forEach((card,j)=>card.hidden=i!==0&&j!==i-1);
+  });
+}
+
 function goTab(id){
   curTab=id;
   TABS.forEach(t=>document.getElementById('tab-'+t.id).className=t.id===id?'on':'');
@@ -202,30 +313,17 @@ function goTab(id){
   if(id==='home'){det.classList.add('hidden');home.classList.remove('hidden');window.scrollTo(0,0);return;}
   home.classList.add('hidden');det.classList.remove('hidden');
   const c=document.getElementById('dcontent'),title=document.getElementById('dtitle');
-  const s=DATA.schedule||{},cl=DATA.cleanup||{};
+
   title.innerHTML=icon(id)+TABS.find(tab=>tab.id===id).name;
-  if(id==='schedule'){
-    c.innerHTML=`
-      <a class="tile" style="margin-bottom:10px" href="hatch://space/iljeong?tab=date">${icon('date')}데이트<small>이번 코스 1/2~3 · 다음 1/9~10</small><span class="st">방향 선택 대기 중</span></a>
-      <a class="tile" style="margin-bottom:10px" href="hatch://space/iljeong?tab=travel">${icon('travel')}여행<small>도쿄 벚꽃 4/3~5 숙소 예약 완료</small><span class="st">항공권 가격 추적 중</span></a>
-      <a class="tile" style="margin-bottom:10px" href="hatch://space/iljeong?tab=outfit">${icon('shirt')}코디<small>월요일 08:25 갱신</small><span class="st">옷장 5벌 동기화됨</span></a>
-      <div class="note">칸을 누르면 일정 공간의 그 탭으로 바로 가요.</div>`;
-  }else if(id==='cleanup'){
-    c.innerHTML=`
-      <a class="tile" style="margin-bottom:10px" href="hatch://space/meil-jeongri?tab=saved">${icon('saved')}저장 게시물<small>5,904건 · 6개 카테고리</small><span class="st">분류 정상</span></a>
-      <a class="tile" style="margin-bottom:10px" href="hatch://space/meil-jeongri?tab=mail">${icon('mail')}메일<small>Gmail·네이버</small><span class="st">안 읽음 17건 · 광고 0건</span></a>
-      <a class="tile" style="margin-bottom:10px" href="hatch://space/meil-jeongri?tab=sites">${icon('sites')}사이트 탈퇴<small>후보 78곳</small><span class="st">영풍문고·리빙25 완료</span></a>
-      <div class="note">칸을 누르면 정리함 공간의 그 탭으로 바로 가요.</div>`;
+  if(sections[id]){
+    renderDetail(id,c);
   }else if(id==='life'){
     c.innerHTML=(DATA.life||[]).map((t,i)=>
       `<a class="tile" style="margin-bottom:10px" href="${t.href}">${icon(['money','health','job','shirt'][i]||'life')}${plainName(t.name)}<small>${t.when}</small><span class="st">${t.body}</span></a>`).join('')
       +`<div class="card"><div class="who"><span>${icon('check')}맹구 점검</span></div><div class="body">주간 점검·메일함 요약·출석체크 13일 연속 정상<br>고디바 모찌 예약 12/28 08:50 재도전<br>도쿄 최저가 기준선 유지</div></div>`
       +`<div class="note">칸을 누르면 맹구 앱으로 바로 열려요. 기록도 거기서 돼요.</div>`;
   }else if(id==='auto'){
-    c.innerHTML=(DATA.automation_groups||[]).map(g=>
-      `<div class="card"><div class="who"><span>${icon('auto')}${g.title}</span><span>${g.items.length}개</span></div>`+
-      g.items.map(a=>`<div class="row"><div>${plainName(a.name)}<span>${a.when} · ${a.desc}</span></div><div>정상</div></div>`).join('')+
-      `</div>`).join('')||'불러오는 중…';
+    renderRuns(c);
   }else if(id==='req'){
     const rows=(DATA.projects||[]).map(p=>
       `<div class="card"><div class="who"><span>${icon('req')}${plainName(p.name)}</span><span>${p.owner}</span></div>
@@ -275,28 +373,66 @@ function show(){
 }
 fetch('data.json').then(r=>r.json()).then(d=>{
   if(d.life){const map={2:0,3:1,4:2,5:3};document.querySelectorAll('#tiles .tile .st').forEach((el,i)=>{if(map[i]!==undefined&&d.life[map[i]])el.textContent=d.life[map[i]].body;});}
-  DATA=d;summaries=d.summaries||[];show();refreshGarden();
+  DATA=d;if(sections[curTab]||curTab==="auto")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
 
-}).catch(()=>{refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
+}).catch(()=>{DATA.failed=true;if(sections[curTab]||curTab==="auto")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
 
 (function(){
-  document.getElementById('mood-time').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Asia%2FSeoul&forecast_days=1')
-    .then(r=>r.json()).then(d=>{
-      const c=d.current,dy=d.daily;
-      const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
-      const card=document.getElementById('mood');
-      const weather=`<strong>서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||'날씨'}</strong><br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°`;
-      const rain=`<strong>오늘 강수량 ${dy.precipitation_sum[0]??'–'} mm</strong><br>최대 강수 확률 ${dy.precipitation_probability_max[0]??'–'}%`;
-      let showRain=false;
-      function render(){
-        card.innerHTML=showRain?rain:weather;
-        card.title=showRain?'날씨 보기':'강수량 보기';
-      }
-      card.disabled=false;
-      card.onclick=()=>{showRain=!showRain;render()};
-      render();
-    }).catch(()=>{document.getElementById('mood').textContent='서울 · 날씨 정보 없음';});
+  const card=document.getElementById('mood'),toggle=document.getElementById('rainToggle'),panel=document.getElementById('rainPanel');
+  let lastHour,loading=false;
+  function unavailable(message){
+    panel.hidden=true;
+    card.disabled=true;
+    card.setAttribute('aria-expanded','false');
+    toggle.setAttribute('aria-expanded','false');
+    toggle.textContent=message+' · 다시 시도';
+    toggle.disabled=false;
+    toggle.onclick=()=>refreshWeather(true);
+  }
+  function refreshWeather(force=false){
+    const hour=Math.floor(Date.now()/3600000);
+    if(loading||(!force&&(document.hidden||lastHour===hour)))return;
+    lastHour=hour;
+    loading=true;
+    document.getElementById('mood-time').textContent=new Date().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
+    return fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Asia%2FSeoul&hourly=precipitation,precipitation_probability&forecast_days=2')
+      .then(r=>r.json()).then(d=>{
+        const c=d.current,dy=d.daily;
+        const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
+        const weather=`<strong>서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||'날씨'}</strong><br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°`;
+        card.innerHTML=weather;
+        const h=d.hourly;
+        const start=h?.time.findIndex(t=>t>c.time);
+        if(!(start>=0)){unavailable('시간별 예보 없음');return}
+        // Open-Meteo totals refer to the hour ending at the timestamp.
+        const hours=h.time.slice(start,start+24).map((end,i)=>({
+          time:h.time[start+i-1]||c.time,mm:h.precipitation?.[start+i],chance:h.precipitation_probability?.[start+i]
+        }));
+        const peak=Math.max(1,...hours.map(x=>x.mm??0));
+        const label=t=>(t.slice(0,10)===c.time.slice(0,10)?'':'내일 ')+t.slice(11,13)+'시';
+        const next=hours.find(x=>x.mm>0);
+        const hint=next?label(next.time)+' 강수 예상':hours.every(x=>x.mm===0)?'24시간 강수 없음':'시간별 강수 예보';
+        panel.innerHTML=`<div class="who"><span>오늘 ${dy.precipitation_sum[0]??'–'} mm</span><span>최대 강수 확률 ${dy.precipitation_probability_max[0]??'–'}%</span></div>
+          <div class="hours" tabindex="0">${hours.map(x=>`<div class="hour ${x.mm>0?'wet':''}"><small>${label(x.time)}</small><i style="--bar:${x.mm>0?Math.max(6,x.mm/peak*100):0}%"></i><b>${x.mm??'–'}</b><span>${x.chance??'–'}%</span></div>`).join('')}</div>
+          <div class="note">서울 · 시간당 강수량(mm)과 강수 확률(%) · 옆으로 넘겨 보기</div>`;
+        function render(){
+          toggle.innerHTML=`<span>☂　${hint}</span><b>${panel.hidden?'24시간 보기 ⌄':'접기 ⌃'}</b>`;
+          for(const el of [card,toggle]){
+            el.disabled=false;
+            el.setAttribute('aria-expanded',String(!panel.hidden));
+            el.setAttribute('aria-controls','rainPanel');
+            el.onclick=()=>{panel.hidden=!panel.hidden;render()};
+          }
+        }
+        render();
+      }).catch(()=>{
+        card.textContent='서울 · 날씨 정보 없음';
+        unavailable('강수 예보를 불러오지 못했어요');
+      }).finally(()=>{loading=false});
+  }
+  refreshWeather(true);
+  setInterval(()=>refreshWeather(),60000);
+  document.addEventListener('visibilitychange',()=>refreshWeather());
 })();
 
 const refreshGarden=(function garden(){
@@ -310,7 +446,7 @@ const refreshGarden=(function garden(){
     {speed:1.35,green:1.44,light:1.25,glow:.24,reply:'우리 정원이 활짝 피었어!'}
   ];
   let level=0,visible=false,timer,day,lastPraise;
-  const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+  const today=seoulDay;
   const otter=$('otter'), paint=otter.getContext('2d'), water=$('reef').getContext('2d');
   const sheets=[], reef=new Image();
   // Original crop origins in garden2.mp4. Each sheet holds 4 × 3 consecutive frames.
@@ -771,7 +907,7 @@ const refreshGarden=(function garden(){
   };
   window.addEventListener('storage',e=>{if(e.key==='life-os.daily'||!e.key)refresh()});
   document.addEventListener('visibilitychange',()=>{refresh();playback()});
-  setInterval(()=>{if(day!==today())refresh()},60000);
+  setInterval(()=>{if(day!==today()){refresh();if(sections[curTab])goTab(curTab)}},60000);
   refresh();
   return refresh;
 })();
@@ -792,6 +928,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
     <button type="button" id="pdf-back" autofocus>← 뒤로가기</button>
     <strong id="pdf-title">게임 개발 보고서</strong>
   </header>
+<button id="rainToggle" disabled>강수 예보 불러오는 중…</button>
+<section class="card" id="rainPanel" hidden></section>
   <iframe title="게임 개발 보고서 PDF"></iframe>
 </dialog>
 <script>
