@@ -769,7 +769,46 @@ function show(){
     document.getElementById('d2').className=idx===1?'on':'';
   };
 }
-fetch('data.json?v='+new Date(Date.now()+9*3600e3).toISOString().slice(0,10)+'-105').then(r=>r.json()).then(d=>{
+function validRelayState(data){
+  const rows=(items,fields)=>Array.isArray(items)&&items.every(row=>
+    fields.every(field=>typeof row?.[field]==='string'));
+  return Number.isInteger(data?.level)&&data.level>=1&&data.level<=4
+    &&rows(data.summaries,['who','when','body'])&&rows(data.life,['href','when','body']);
+}
+async function dailyState(day){
+  const key='life-os.relay.state.v1';
+  const cached=readPanel(key);
+  if(cached?.day===day)return validRelayState(cached.value)?cached.value:null;
+  // Count failed attempts too, so reopening offline never loops on the relay.
+  savePanel(key,{day});
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),3000);
+  try{
+    const response=await fetch('https://life-os-relay.life-os-hj.workers.dev/state',{
+      cache:'no-store',signal:controller.signal
+    });
+    if(!response.ok)return null;
+    const value=await response.json();
+    if(!validRelayState(value))return null;
+    if(seoulDay()===day)savePanel(key,{day,value});
+    return value;
+  }catch{return null}
+  finally{clearTimeout(timeout)}
+}
+async function loadDashboard(){
+  const day=seoulDay();
+  const [base,state]=await Promise.all([
+    fetch('data.json?v='+day+'-111').then(r=>{
+      if(!r.ok)throw new Error('data.json');
+      return r.json();
+    }).catch(()=>null),
+    dailyState(day)
+  ]);
+  if(state)return {...base,summaries:state.summaries,pet:{...base?.pet,level:state.level},life:state.life};
+  if(!base)throw new Error('Dashboard unavailable');
+  return base;
+}
+loadDashboard().then(d=>{
   DATA=d;dashboard();homeRun.refresh();if(curTab!=="home")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
 
 }).catch(()=>{DATA.failed=true;dashboard();if(sections[curTab]||curTab==="auto"||curTab==="life")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
