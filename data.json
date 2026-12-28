@@ -279,7 +279,7 @@
   "pet": {
     "mood": "lively",
     "label": "어제 잘 챙겼어요",
-    "level": 3,
+    "level": 4,
     "shellTest": true
   }
 }
