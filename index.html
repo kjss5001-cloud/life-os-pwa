@@ -59,7 +59,15 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
   <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
 <div id="garden" style="margin:18px -16px 0;position:relative;height:190px;overflow:hidden;background:#000">
-  <video src="garden2.mp4" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover"></video>
+  <video src="garden2.mp4" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;transition:transform .6s ease,filter .6s ease"></video>
+  <div style="position:absolute;inset:0;background:linear-gradient(180deg,#1c1c1e 0%,rgba(28,28,30,.75) 18%,rgba(28,28,30,.25) 42%,rgba(28,28,30,0) 65%);pointer-events:none"></div>
+  <svg id="seaweed" viewBox="0 0 400 190" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:transform .8s ease">
+    <g stroke="rgba(46,204,140,.75)" stroke-width="6" fill="none" stroke-linecap="round">
+      <path d="M26 190 Q 18 150 30 120"/><path d="M52 190 Q 60 158 48 132"/>
+      <path d="M356 190 Q 348 152 362 124"/><path d="M382 190 Q 390 160 378 138"/>
+    </g>
+  </svg>
+  <div id="ripple" style="position:absolute;width:14px;height:14px;border:2px solid rgba(255,255,255,.8);border-radius:50%;opacity:0;pointer-events:none;transform:translate(-50%,-50%)"></div>
   <div id="pet-state" style="position:absolute;top:8px;right:14px;font-size:12px;color:#cfe8f5"></div>
   <div id="pet-msg" style="position:absolute;top:30px;left:0;right:0;text-align:center;font-size:13px;color:#eaf6fc"></div>
 </div>
@@ -212,10 +220,21 @@ fetch('data.json').then(r=>r.json()).then(d=>{
     if(p&&p.mood==='down'){v.style.filter='grayscale(.6) brightness(.75) saturate(.5)';v.playbackRate=.45;}
     else{v.style.filter='saturate(1.25) brightness(1.05)';v.playbackRate=1.15;}
   };
-  document.getElementById('garden').onclick=function(){
+  document.getElementById('garden').onclick=function(e){
+    const g=document.getElementById('garden'),r=g.getBoundingClientRect();
+    const rip=document.getElementById('ripple');
+    rip.style.left=(e.clientX-r.left)+'px';rip.style.top=(e.clientY-r.top)+'px';
+    rip.style.transition='none';rip.style.width='14px';rip.style.height='14px';rip.style.opacity='.9';
+    requestAnimationFrame(()=>{rip.style.transition='all .9s ease-out';rip.style.width='90px';rip.style.height='90px';rip.style.opacity='0';});
+    const sw=document.getElementById('seaweed');
+    sw.style.transform='skewX(4deg)';
+    setTimeout(()=>{sw.style.transform='skewX(-3deg)';},350);
+    setTimeout(()=>{sw.style.transform='skewX(0deg)';},800);
+    const v=g.querySelector('video'),down=v.playbackRate<.8;
     const el=document.getElementById('pet-msg');
-    el.textContent='해달이 인사해요 🦦';
-    setTimeout(()=>{el.textContent='';},1800);
+    if(down){el.textContent='…살짝 쳐다봐요';v.style.transform='scale(1.02)';}
+    else{el.textContent='안녕! 🦦💙';v.style.transform='scale(1.07) rotate(-1deg)';v.playbackRate=1.7;}
+    setTimeout(()=>{el.textContent='';v.style.transform='';v.playbackRate=down?.45:1.15;},1600);
   };
 })();
 function markMission(){
