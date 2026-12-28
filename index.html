@@ -131,26 +131,20 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .detailLink:before{content:'›';float:right;color:var(--muted);font-size:19px}
 .taskHead,.period{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
 .interlude{margin-top:12px;padding:12px 14px}
-.interlude button:not(.nextRun){font-size:13px;font-weight:700;border:0;border-radius:11px;min-height:44px;padding:0 12px;white-space:nowrap}
-.ticket{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;background:linear-gradient(105deg,#ffe6b8,#ffc48d);color:#412514;border-radius:12px;padding-left:12px}
-.ticket b,.shred label{font-size:14px;font-weight:700}
-.ticket small{font:600 12px monospace;margin-left:8px}
-.ticket p{margin:3px 0 0;font-size:13px;line-height:19px;min-height:38px;word-break:keep-all}
-.ticket article{padding:9px 0}
-.ticket button{align-self:stretch;background:transparent;color:inherit;position:relative}
-.ticket button:before{content:"";position:absolute;left:0;inset-block:0;border-left:2px dashed #79462355}
-.ticket button:active{background:#74340514}
-.ticket i{display:block;height:16px;margin:0 auto 6px;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 11px,transparent 11px 13px)}
-.shred label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px}
-.shred small{color:var(--muted);font-weight:400;font-size:12px}
-.shred div{display:flex;gap:8px;position:relative;overflow:hidden}
-.shred input{min-width:0;margin:0;flex:1;padding:10px}
-.shred button{color:#201731;background:#d8c3ff}
-.shred button:disabled{opacity:.55}
-@media(prefers-reduced-motion:no-preference){
-  .shred .cut:after{content:"";position:absolute;inset:0 0 0 0;pointer-events:none;background:repeating-linear-gradient(90deg,#dbcaff 0 6px,transparent 6px 9px);animation:shred .55s ease-in forwards}
-  @keyframes shred{from{transform:translateY(-100%)}to{transform:translateY(105%)}}
-}
+
+.interlude{--accent:#d6c2ff}
+.interlude h3{font-size:16px;margin:2px 0 5px}
+.interlude p{font-size:12px;line-height:1.6;color:var(--muted);margin:0;word-break:keep-all}
+.choices{display:flex;gap:5px;margin:10px 0}
+.choices button{flex:1;min-height:44px;border:1px solid var(--line);background:#ffffff06;border-radius:12px;font-size:13px;font-weight:600;color:#dfebfa;padding:4px 0}
+.choices button[aria-pressed=true]{color:#102035;background:var(--accent)}
+.choices i{display:block;margin:2px auto 5px;width:34px;height:9px;border-radius:8px}
+.scene{border-radius:14px;background:#09132188;padding:12px;font-size:13px;line-height:1.55;word-break:keep-all}
+.scene strong{display:block;font-size:15px;color:var(--accent);margin-bottom:8px}
+.scene dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:0}
+.scene dt{color:var(--muted);font-size:12px}
+.scene dd{margin:0}
+.scene p{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);color:var(--accent)}
 .runs{margin-bottom:8px;padding:0 14px}
 .period{cursor:pointer;min-height:49px;gap:6px}
 .period::-webkit-details-marker{display:none}
@@ -283,7 +277,7 @@ function renderDetail(id,c){
   const match=schedule?/데이트|코디|여행|항공|도쿄|숙소|일정/:/메일|탈퇴|사이트|게시물|보관함/;
   c.innerHTML=header+links+'<section class="card interlude"></section>';
   const panel=c.querySelector('.interlude');
-  if(schedule)mountTicket(panel);else mountShredder(panel);
+  mountScenes(panel,id);
   const related=(automationItems()||[]).filter(item=>match.test(item.name));
   if(related.length){
     const button=document.createElement('button');
@@ -312,58 +306,78 @@ function dailyTasks(state){
     return {...t,key,complete:t.done??state.done.includes(key),star:state.stars.includes(key)};
   });
 }
-const detours=[
-  ['15분','처음 보는 골목에서 영화 포스터 같은 장면 한 컷'],
-  ['20분','가까운 서점에서 내 생일 쪽수의 첫 문장 읽기'],
-  ['10분','동네 간판에서 내 이름 세 글자 찾기'],
-  ['30분','친구와 각자 고른 간식으로 공원에서 블라인드 시식'],
-  ['15분','빵집 냄새를 따라 걷다가 가장 작은 빵 하나 고르기'],
-  ['10분','하늘이 비치는 유리창으로 셀카 찍기'],
-  ['20분','평소 지나치던 카페에서 창밖 풍경 세 줄로 쓰기'],
-  ['15분','첫 번째 빨간 우체통이나 빨간 문까지 산책'],
-  ['10분','가장 오래된 동네 가게를 찾아 개업 연도 맞혀 보기'],
-  ['20분','서로 엽서 한 장씩 골라 뒷면에 다음 약속 그리기']
-];
-let ticketIndex=Math.floor(Math.random()*detours.length);
-function mountTicket(panel){
-  panel.innerHTML=`<div class="ticket"><article aria-live="polite" aria-atomic="true">
-    <b>딴길 승차권</b><small></small><p></p></article>
-    <button><i aria-hidden="true"></i>다시 뽑기</button></div>`;
-  const article=panel.querySelector('article');
-  function printTicket(){
-    const [duration,idea]=detours[ticketIndex];
-    article.querySelector('small').textContent=duration;
-    article.querySelector('p').textContent=idea;
+
+const scenes={
+  schedule:{
+    title:'두 도시, 한 팔레트',
+    hint:'색을 고르면 서울 데이트가 도쿄 여행으로 이어져요.',
+    labels:['데이트','여행','코디'],
+    items:[
+      ['노을',['#ffb68e','#ad4936','#382e37'],'한강에서 스미다강까지',
+       '망원시장에서 간식을 골라 망원한강공원에서 나란히 노을 보기',
+       '아사쿠사에서 스미다강을 따라 걸으며 물에 번지는 다리 불빛 담기',
+       '살구색 니트에 차콜 팬츠, 벽돌색 머플러',
+       '두 사진의 수평선을 맞춰 한 장의 강으로 이어 봐요.'],
+      ['이끼',['#b8db9d','#53684b','#f0e7cd'],'숲속의 작은 집',
+       '성북동 길상사 돌담길에서 서로 닮은 잎사귀 사진 찍기',
+       '야나카 골목에서 화분이 가장 많은 가게 찾기',
+       '아이보리 셔츠에 올리브 재킷, 연두색 양말',
+       '각자 찍은 초록을 모아 둘만의 색 이름을 지어 봐요.'],
+      ['잉크',['#a7caff','#34446a','#efece5'],'책 사이로 떠나는 여행',
+       '서촌 책방에서 표지만 보고 서로에게 책 한 권 골라 주기',
+       '진보초 헌책방 거리에서 같은 책의 일본어판 표지 찾아보기',
+       '하늘색 셔츠에 네이비 코트, 크림색 운동화',
+       '표지 두 장을 나란히 놓고 더 끌리는 쪽을 골라 봐요.'],
+      ['체리',['#ffadb9','#9b233c','#352d32'],'골목을 잇는 빨간 점',
+       '을지로 간판에서 빨간 글자를 하나씩 찾아 둘의 별명 만들기',
+       '시모키타자와 빈티지숍에서 같은 빨강의 소품 찾기',
+       '블랙 데님에 연분홍 니트, 체리색 가방',
+       '두 도시에서 가방을 같은 위치에 두고 사진을 찍어 봐요.']
+    ]
+  },
+  cleanup:{
+    title:'탈퇴 후 타임머신',
+    hint:'가상의 쇼핑 앱에서 탈퇴한 뒤, 어떤 기록이 아쉬울까요? 실제 계정은 바뀌지 않아요.',
+    labels:['메일','저장 게시물','탈퇴'],
+    items:[
+      ['하루 뒤',null,'배송 중인 선물의 주소가 틀렸다면?',
+       '주문 확인 메일에 주문번호와 판매자 연락처가 남아 있을 수 있어요.',
+       '상품 링크만으로는 내 주문 내역을 확인하기 어려워요.',
+       '비회원 주문 조회가 안 된다면 배송이 끝날 때까지 계정을 두는 편이 편해요.',
+       '정리하고 싶은 게 광고뿐이라면 수신 거부만으로 충분할 수 있어요.'],
+      ['한 달 뒤',null,'저장해 둔 조명이 다시 눈에 밟힌다면?',
+       '재입고 알림에 상품명이나 모델명이 남았을 수 있어요.',
+       '로그인이 필요한 컬렉션 링크는 탈퇴 후 열리지 않을 수 있어요.',
+       '공개 상품 주소와 모델명을 따로 남기면 계정 없이도 다시 찾기 쉬워요.',
+       '저장함을 옮길 때는 로그아웃한 창에서도 열리는 주소가 유용해요.'],
+      ['1년 뒤',null,'커피 머신이 고장 났는데 보증서가 없다면?',
+       '결제 메일에 구매일과 제품명이 모두 있는지에 따라 증빙 가치가 달라져요.',
+       '제품 사용법을 담은 게시물과 구매 영수증은 쓰임이 달라요.',
+       '탈퇴 뒤 영수증 재발급이 어렵다면 미리 받은 PDF가 도움이 돼요.',
+       '오래 쓸 물건은 쇼핑몰 이름보다 제품 모델명으로 영수증을 보관하면 찾기 쉬워요.']
+    ]
   }
-  panel.querySelector('button').onclick=()=>{
-    ticketIndex=(ticketIndex+1+Math.floor(Math.random()*(detours.length-1)))%detours.length;
-    printTicket();
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      article.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:230});
-  };
-  printTicket();
-}
-function mountShredder(panel){
-  panel.innerHTML=`<form class="shred" autocomplete="off">
-    <label for="thought">생각 파쇄기<small role="status">저장하지 않아요</small></label>
-    <div><input id="thought" maxlength="120" placeholder="털어낼 생각 한 줄" spellcheck="false" required>
-    <button disabled>파쇄</button></div></form>`;
-  const form=panel.querySelector('form'),input=form.querySelector('input');
-  const button=form.querySelector('button'),status=form.querySelector('small');
-  input.oninput=()=>{
-    status.textContent='저장하지 않아요';
-    button.disabled=!input.value.trim();
-    input.parentElement.classList.remove('cut');
-  };
-  form.onsubmit=e=>{
-    e.preventDefault();
-    if(!input.value.trim())return;
-    input.value='';
-    input.blur();
-    button.disabled=true;
-    input.parentElement.classList.add('cut');
-    status.textContent='한 줄을 파쇄했어요';
-  };
+};
+const sceneIndex={schedule:0,cleanup:0};
+function mountScenes(panel,id){
+  const {title,hint,labels,items}=scenes[id];
+  panel.innerHTML=`<h3>${title}</h3><p>${hint}</p>
+    <div class="choices" role="group" aria-label="${id==='schedule'?'색상':'탈퇴 후 시점'}">
+    ${items.map(([name,colors])=>`<button type="button">${colors?
+      `<i style="background:linear-gradient(90deg,${colors[0]} 40%,${colors[1]} 40% 75%,${colors[2]} 75%)"></i>`:''}${name}</button>`).join('')}
+    </div><div class="scene" aria-live="polite" aria-atomic="true"></div>`;
+  const choices=panel.querySelectorAll('.choices button');
+  function select(index){
+    sceneIndex[id]=index;
+    const [,colors,heading,...lines]=items[index];
+    if(colors)panel.style.setProperty('--accent',colors[0]);
+    choices.forEach((button,i)=>button.setAttribute('aria-pressed',String(index===i)));
+    panel.querySelector('.scene').innerHTML=`<strong>${heading}</strong><dl>
+      ${labels.map((label,i)=>`<dt>${label}</dt><dd>${lines[i]}</dd>`).join('')}
+      </dl><p>${lines[3]}</p>`;
+  }
+  choices.forEach((button,i)=>button.onclick=()=>select(i));
+  select(sceneIndex[id]);
 }
 const homeRun=document.getElementById('homeRun');
 homeRun.refresh=()=>{
@@ -472,8 +486,6 @@ function renderRuns(c){
 }
 
 function goTab(id){
-  const thought=document.getElementById('thought');
-  if(thought)thought.value='';
   curTab=id;
   TABS.forEach(t=>document.getElementById('tab-'+t.id).className=t.id===id?'on':'');
   const home=document.getElementById('view-home'),det=document.getElementById('view-detail');
