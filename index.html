@@ -953,8 +953,9 @@ const refreshGarden=(function garden(){
     const {id,flip,angle}=current;
     const px=current.px+current.dx,py=current.py+current.dy;
     const cos=Math.cos(angle),sin=Math.sin(angle);
-    const dx=((u-px)*cos+(v-py)*sin)*(flip?-1:1)/pupScale;
-    const dy=((v-py)*cos-(u-px)*sin)/pupScale;
+    const hitScale=pupScale*(current.scale??1);
+    const dx=((u-px)*cos+(v-py)*sin)*(flip?-1:1)/hitScale;
+    const dy=((v-py)*cos-(u-px)*sin)/hitScale;
     let part;
     const [hx,hy,fx,fy,ax,ay]=current.marks||clips.marks[id];
     const near=(a,b,w,h)=>((dx-a)/w)**2+((dy-b)/h)**2<=1;
@@ -1239,14 +1240,20 @@ const refreshGarden=(function garden(){
     scratch.restore();
     const data=scratch.getImageData(0,0,W,H).data;
     // Premultiply before resampling so transparent pixels cannot darken fur.
+    let mass=0,mx=0,my=0,left=W,right=0,top=H,bottom=0;
     const grey=new Float32Array(W*H/64);
     for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4){
       const a=data[i+3]/255;
       if(!a)continue;
+      mass+=a;mx+=a*x;my+=a*y;
+      if(a>64/255){
+        left=Math.min(left,x);right=Math.max(right,x);
+        top=Math.min(top,y);bottom=Math.max(bottom,y);
+      }
       grey[(y>>3)*(W/8)+(x>>3)]+=a*(75+data[i+1])/64;
       data[i]*=a;data[i+1]*=a;data[i+2]*=a;
     }
-    const sample={key,data,grey};
+    const sample={key,data,grey,mass,mx:mx/mass,my:my/mass,left,right,top,bottom};
     if(samples.size>=8)samples.delete(samples.keys().next().value);
     samples.set(key,sample);
     return sample;
@@ -1338,17 +1345,34 @@ const refreshGarden=(function garden(){
   }
   const offsetsX=new Float32Array(cols*rows),offsetsY=new Float32Array(cols*rows);
   function interpolate(next,t,px,py){
-    const a=pixels(anchor),b=pixels(next),{dx,dy,tiles}=motionField(a,b);
+    const a=pixels(anchor),b=pixels(next),{dx:flowX,dy:flowY,tiles}=motionField(a,b);
     const src=a.data,dst=b.data,out=output.data;
     // Move texture throughout the interval. Limit the handoff of detail
     // (especially eyes and nose) to the middle third of the aligned take.
     const blend=ease(Math.max(0,Math.min(1,3*t-1))),contrast=4*t*(1-t);
     for(let i=0;i<cols*rows;i++){
-      const mx=Math.max(0,Math.min(cols-1.001,i%cols+(.5-t)*dx[i]));
-      const my=Math.max(0,Math.min(rows-1.001,(i/cols|0)+(.5-t)*dy[i]));
-      offsetsX[i]=8*lookup(dx,cols,mx,my);
-      offsetsY[i]=8*lookup(dy,cols,mx,my);
+      const mx=Math.max(0,Math.min(cols-1.001,i%cols+(.5-t)*flowX[i]));
+      const my=Math.max(0,Math.min(rows-1.001,(i/cols|0)+(.5-t)*flowY[i]));
+      offsetsX[i]=8*lookup(flowX,cols,mx,my);
+      offsetsY[i]=8*lookup(flowY,cols,mx,my);
     }
+    const turning=pivot(anchor,next)||clips.pivotEnd?.some(([id])=>id===anchor[0]||id===next[0]);
+    if(turning){
+      // Loose ends (especially the tail) can fade out in place when flow
+      // misses a large displacement. Guide the outer grid to the moving
+      // silhouette bounds while keeping the interior texture motion.
+      const guide=(flow,pos,lo,hi,start,end)=>{
+        const dl=pos-lo,dr=hi-pos;
+        const weight=ease(Math.max(0,Math.min(1,1-Math.min(dl,dr)/44)));
+        return flow+((dl<dr?start:end)-flow)*weight;
+      };
+      const l=b.left-a.left,r=b.right-a.right,u=b.top-a.top,d=b.bottom-a.bottom;
+      for(let i=0;i<cols*rows;i++){
+        offsetsX[i]=guide(offsetsX[i],8*(i%cols)+4,a.left+l*t,a.right+r*t,l,r);
+        offsetsY[i]=guide(offsetsY[i],8*(i/cols|0)+4,a.top+u*t,a.bottom+d*t,u,d);
+      }
+    }
+    let mass=0,mx=0,my=0;
     out.fill(0);
     for(const tile of tiles){
       const x0=4+(tile%cols)*8,y0=4+(tile/cols|0)*8;
@@ -1370,6 +1394,10 @@ const refreshGarden=(function garden(){
           const k=(y*W+x)*4;
           const edge=ease(alpha/255);
           out[k+3]=alpha+(255*ease(edge)-alpha)*contrast;
+          if(turning){
+            const opacity=out[k+3];
+            mass+=opacity;mx+=opacity*x;my+=opacity*y;
+          }
           const weight=p<10||q<10?t:blend;
           const scale=255/(p*(1-weight)+q*weight);
           for(let c=0;c<3;c++)out[k+c]=(channel(src,i+c,fx,fy)*(1-weight)+channel(dst,j+c,gx,gy)*weight)*scale;
@@ -1378,13 +1406,24 @@ const refreshGarden=(function garden(){
     }
     scratch.putImageData(output,0,0);
     paint.clearRect(0,0,854,480);
-    paint.drawImage(buffer,px-W/(2*resolution),py-H/(2*resolution),W/resolution,H/resolution);
+    // Preserve the source area and centroid through the warp. Keep travel
+    // independent of the correction, including at mirrored clip boundaries.
+    let scale=1,dx=0,dy=0;
+    if(turning&&mass){
+      scale=Math.sqrt(255*(a.mass*(1-t)+b.mass*t)/mass);
+      const adjust=(from,to,actual,mid)=>
+        (from*(1-t)+to*t-mid-(actual/mass-mid)*scale)/resolution;
+      dx=adjust(a.mx,b.mx,mx,(W-1)/2);
+      dy=adjust(a.my,b.my,my,(H-1)/2);
+    }
+    const w=W*scale/resolution,h=H*scale/resolution;
+    paint.drawImage(buffer,px+dx-w/2,py+dy-h/2,w,h);
     const [id,flip]=t<.5?anchor:next;
     const marks=clips.marks[anchor[0]].map((value,i)=>{
       const sign=sample=>i%2===0&&sample[1]!==flip?-1:1;
       return value*sign(anchor)*(1-t)+clips.marks[next[0]][i]*sign(next)*t;
     });
-    current={id,flip,px,py,angle:0,dx:0,dy:0,marks};
+    current={id,flip,px,py,angle:0,dx,dy,scale,marks};
   }
   let renderedAt;
   function tick(now){
