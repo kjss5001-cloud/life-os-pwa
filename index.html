@@ -313,7 +313,7 @@ fetch('data.json').then(r=>r.json()).then(d=>{
     const total=percent(items);
     const clean=percent(items.filter(t=>t.clean));
     const other=percent(items.filter(t=>!t.clean));
-    rates='이행률 '+format(total)+' · 정리율 '+format(clean)+' · 수행율 '+format(other);
+    rates=['오늘은 조금 쉬어가도 괜찮아요','조금씩 채워가고 있어요','잘하고 있어요!','정말 잘했어요!'][Math.min(3,Math.floor((total||0)/25))];
     $('count').textContent=items.filter(t=>t.done).length+' / '+items.length;
     level=Math.min(3,Math.floor(total/25));
     const stage=levels[level];
