@@ -62,7 +62,7 @@ h2{font-size:19px;margin:22px 0 12px}
   #sea{--sides:linear-gradient(90deg,transparent,#000 10% 90%,transparent);-webkit-mask-image:var(--sides);mask-image:var(--sides)}
 }
 #reef,#otter{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#otter{width:59.95316%;height:80%;will-change:transform;filter:brightness(1.18) drop-shadow(0 7px 8px #04152755)}
+#otter{width:59.95316%;height:80%;will-change:transform;filter:brightness(1.07) drop-shadow(0 7px 8px #04152755)}
 #reef{filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
 #water:after{content:'';position:absolute;inset:auto 0 0;height:var(--growth);background:linear-gradient(90deg,#03e698,transparent 23% 77%,#03e698);mask-image:linear-gradient(transparent,black 65%);opacity:var(--glow,0);mix-blend-mode:screen;transition:height 1.3s,opacity 1s}
 #ripples{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
@@ -76,8 +76,6 @@ h2{font-size:19px;margin:22px 0 12px}
 #pet-msg{position:absolute;top:78%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;background:radial-gradient(ellipse,#04172ee6,transparent 73%);padding:8px 24px;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 3px #001426,0 2px 6px #001426;animation:caption 4.8s both}
 #pet-msg span{display:block;font-weight:500;color:#bceeea;font-size:13px}
 @keyframes caption{0%{opacity:var(--caption-start,0)}12%,88%{opacity:1}100%{opacity:0}}
-.bubble{position:absolute;pointer-events:none;border:1px solid #bcffffaa;border-radius:50%;box-shadow:inset 1px 2px 3px #fff7;animation:rise 1.6s ease-out forwards}
-@keyframes rise{to{transform:translate(var(--drift),-130px);opacity:0}}
 .card,.tile,.summary-card{border-radius:20px;background:linear-gradient(125deg,#192b40,#112032);border:1px solid var(--line);box-shadow:0 8px 22px #01081226;padding:16px}
 .tile{font-weight:600}
 .tile small,.tile .st{font-weight:400}
@@ -130,11 +128,15 @@ body:has(#pdf-view[open]){overflow:hidden}
 .tasks label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color:white;line-height:1.6}
 .tasks input{width:19px;height:19px;margin:0;flex:none;accent-color:var(--mint)}
 .tasks input:checked+span{text-decoration:line-through;color:var(--muted)}
-.filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.filters button{font-size:12px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:14px;padding:8px 10px}
-.filters [aria-pressed=true]{background:#63f6d315;color:var(--mint);border-color:#63f6d33d}
-.runs{margin-bottom:12px}
-.period{margin-bottom:12px}
+.runs{margin-bottom:8px;padding:0 14px}
+.period{cursor:pointer;min-height:49px;gap:6px}
+.period::-webkit-details-marker{display:none}
+.period b{margin-left:auto}
+.period:after{content:'⌄';color:var(--muted)}
+.runs[open] .period:after{transform:rotate(180deg)}
+.upcoming{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 12px;font-size:13px;margin-top:12px}
+.upcoming time{color:var(--mint);font-variant-numeric:tabular-nums}
+.upcoming span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .period small{margin-left:8px;font-size:12px;font-weight:400;color:var(--muted)}
 .run:last-child{padding-bottom:0}
 .run{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:9px;padding:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
@@ -279,14 +281,14 @@ function renderDetail(id,c){
   });
   update();
 }
-const refreshNext=()=>document.querySelector('.nextRun')?.refresh();
+const refreshNext=()=>document.querySelector('.nextRun,.upcoming')?.refresh();
 setInterval(refreshNext,30000);
 document.addEventListener('visibilitychange',refreshNext);
 // Only fixed schedules have a predictable next run.
-function nextRun(items){
+function scheduledRuns(items,limit=1){
   const now=new Date(Date.now()+9*3600000);
   const minutes=now.getUTCHours()*60+now.getUTCMinutes();
-  let best;
+  const runs=[];
   for(const {name,when=''} of items){
     const days=when.match(/[일월화수목금토](?:·[일월화수목금토])+|[일월화수목금토]요일/)?.[0];
     const range=when.match(/(\d+):00[~–-](\d+):00 매시간/);
@@ -297,14 +299,19 @@ function nextRun(items){
     }
     for(let d=0;d<=7;d++){
       const weekday='일월화수목금토'[(now.getUTCDay()+d)%7];
-      if(days&&!days.includes(weekday))continue;
+      if(days&&!days.replace("요일","").includes(weekday))continue;
       for(const time of times){
         const [h,m]=time.split(':').map(Number),delta=d*1440+h*60+m-minutes;
-        if(delta>0&&(!best||delta<best.delta))best={delta,name,label:(d===0?'':d===1?'내일 ':weekday+'요일 ')+time};
+        if(delta<=0)continue;
+        const step=range?'':when.split(time)[1]?.split('·')[0].trim();
+        runs.push({delta,name:step&&!name.endsWith(step)?name+' · '+step:name,label:(d===0?'':d===1?'내일 ':weekday+'요일 ')+time.padStart(5,'0')});
       }
     }
   }
-  return best;
+  return runs.sort((a,b)=>a.delta-b.delta).slice(0,limit);
+}
+function nextRun(items){
+  return scheduledRuns(items)[0];
 }
 function statusBadge(state){
   const tone=state==='정상'?'ok':state==='미확인'?'':'warn';
@@ -341,16 +348,23 @@ function renderRuns(c){
     });
   }
   const active=groups.filter(g=>g.rows.length);
-  const cards=active.map(g=>`<section class="card runs" data-period="${g.id}"><div class="period"><span>${g.title}<small>${ranges[g.id]}</small></span><b>${g.rows.length}건</b></div>`+
-    g.rows.sort((a,b)=>a.time.localeCompare(b.time)).map(r=>{
-      return `<div class="run"><div class="clock">${r.time||icon('auto')}</div><div><strong>${escapeText(r.name)}</strong><small>${[r.detail,r.desc].filter(Boolean).map(escapeText).join(' · ')}</small></div>${statusBadge(r.state)}</div>`;
-    }).join('')+'</section>').join('');
-  c.innerHTML=`<div class="sub">자동화 ${items.length}개 · 서울 시간 기준</div><div class="filters">${['전체',...active.map(g=>g.title)].map((name,i)=>`<button aria-pressed="${i===0}">${name}</button>`).join('')}</div>`+cards;
-  const buttons=c.querySelectorAll('.filters button');
-  buttons.forEach((btn,i)=>btn.onclick=()=>{
-    buttons.forEach(b=>b.setAttribute('aria-pressed',b===btn));
-    c.querySelectorAll('.runs').forEach((card,j)=>card.hidden=i!==0&&j!==i-1);
-  });
+  const ok=items.filter(a=>a.state==='정상').length;
+  const unknown=items.filter(a=>a.state==='미확인').length;
+  const warn=items.length-ok-unknown;
+  c.innerHTML=`<section class="card"><div class="taskHead">다음 실행 예정<b>서울 시간</b></div>
+    <div class="upcoming"></div></section>
+    <div class="sub" style="margin:14px 0 8px">전체 ${items.length}개 · 정상 ${ok} · 미확인 ${unknown}${warn?' · 확인 필요 '+warn:''}</div>`+
+    active.map(g=>`<details name="period" class="card runs"><summary class="period"><span>${g.title}<small>${ranges[g.id]}</small></span><b>${g.rows.length}건</b></summary>`+
+      g.rows.sort((a,b)=>a.time.localeCompare(b.time)).map(r=>
+        `<div class="run"><div class="clock">${r.time||icon('auto')}</div><div><strong>${escapeText(r.name)}</strong><small>${[r.detail,r.desc].filter(Boolean).map(escapeText).join(' · ')}</small></div>${statusBadge(r.state)}</div>`
+      ).join('')+'</details>').join('');
+  const upcoming=c.querySelector('.upcoming');
+  upcoming.refresh=()=>{
+    upcoming.innerHTML=scheduledRuns(items,3).map(r=>
+      `<time>${r.label}</time><span>${escapeText(r.name)}</span>`
+    ).join('')||'정해진 실행 시각이 없어요';
+  };
+  upcoming.refresh();
 }
 
 function goTab(id){
@@ -427,51 +441,51 @@ fetch('data.json').then(r=>r.json()).then(d=>{
 (function(){
   const card=document.getElementById('mood');
   let showRain=false;
-  function rainTime({hourly:h,current:c}){
-    // Amounts cover the preceding hour in Seoul time.
-    const start=h?.time?.findIndex(t=>t>c.time);
-    if(!(start>0)||!h.precipitation)return '시간 정보 없음';
-    const end=Math.min(start+24,h.time.length);
-    let i=start;
-    while(i<end && h.precipitation[i]===0)i++;
-    if(i===end)return '24시간 강수 없음';
-    if(!(h.precipitation[i]>0))return '시간 정보 없음';
-    let j=i;
-    while(j+1<end && h.precipitation[j+1]>0)j++;
-    const from=h.time[i-1],to=h.time[j];
-    const day=from.slice(0,10)===c.time.slice(0,10)?'':'내일 ';
-    const until=to.slice(11,13)==='00'?'24':to.slice(11,13);
-    return day+from.slice(11,13)+'시–'+until+'시 강수 예상';
+  function rainTime({hourly}){
+    const stamp=Date.now();
+    const now=new Date(stamp+9*3600000).toISOString();
+    const next=new Date(stamp+10*3600000).toISOString();
+    // Each hourly amount ends at its timestamp. Include tomorrow at midnight.
+    const i=hourly?.time?.indexOf(next.slice(0,13)+':00')??-1;
+    const amount=k=>{
+      const mm=i<0?null:hourly.precipitation?.[i+k];
+      const chance=i<0?null:hourly.precipitation_probability?.[i+k];
+      return (mm??'–')+' mm'+(chance==null?'':' · '+chance+'%');
+    };
+    return `<br>${now.slice(11,16)} · ${amount(0)}<small>${next.slice(11,13)}:00 · ${amount(1)}</small>`;
   }
-  let lastHour,loading=false;
+  let lastHour,loading=false,updateRain;
   function refreshWeather(force=false){
     const hour=Math.floor(Date.now()/3600000);
-    if(loading||(!force&&(document.hidden||lastHour===hour)))return;
+    if(loading||document.hidden)return;
+    if(!force&&lastHour===hour){if(showRain)updateRain?.();return}
     lastHour=hour;
     loading=true;
     document.getElementById('mood-time').textContent=new Date().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
-    return fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Asia%2FSeoul&hourly=precipitation&forecast_days=2')
+    return fetch('https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Asia%2FSeoul&hourly=precipitation,precipitation_probability&forecast_days=2')
       .then(r=>r.json()).then(d=>{
         const c=d.current,dy=d.daily;
         const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
         const weather=`<strong>서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||'날씨'}</strong><br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°`;
-        const rain=`<strong>오늘 강수량 ${dy.precipitation_sum[0]??'–'} mm</strong><br>최대 강수 확률 ${dy.precipitation_probability_max?.[0]??'–'}%<small>${rainTime(d)}</small>`;
         function display(){
-          card.innerHTML=showRain?rain:weather;
-          card.title=showRain?'날씨 보기':'강수량 보기';
+          card.innerHTML=showRain?`<strong>오늘 강수량 ${dy.precipitation_sum[0]??'–'} mm</strong>${rainTime(d)}`:weather;
+          card.title=showRain?`오늘 최대 강수 확률 ${dy.precipitation_probability_max?.[0]??'–'}% · 날씨 보기`:'강수량 보기';
           card.setAttribute('aria-pressed',showRain);
         }
+        updateRain=display;
         card.disabled=false;
         card.onclick=()=>{showRain=!showRain;display()};
         display();
       }).catch(()=>{
+        lastHour=undefined;
         card.disabled=true;
         card.textContent='서울 · 날씨 정보 없음';
       }).finally(()=>{loading=false});
   }
   refreshWeather(true);
   setInterval(()=>refreshWeather(),60000);
-  document.addEventListener('visibilitychange',()=>refreshWeather());
+  document.addEventListener('visibilitychange',()=>refreshWeather(!document.hidden));
+  window.addEventListener('pageshow',e=>{if(e.persisted)refreshWeather(true)});
 })();
 
 const refreshGarden=(function garden(){
@@ -567,7 +581,7 @@ const refreshGarden=(function garden(){
         const a=age-i*.19;
         if(a<0)continue;
         const r=10+190*a;
-        c.globalAlpha=fade*(1-i*.23)*ease(a*12);
+        c.globalAlpha=fade*.55*(1-i*.23)*ease(a*12);
         const glint=c.createLinearGradient(-r,0,r,0);
         for(let j=0;j<=12;j++){
           const k=.38+.32*sin(j*2.2+age*4+i);
@@ -656,8 +670,17 @@ const refreshGarden=(function garden(){
       0.9873,0.9654,0.9469,0.9295,0.9183,0.9057,0.8965,0.8884,0.8823,0.8759,0.8695,0.8627,
       0.8565,0.8494,0.8435,0.837,0.832,0.8277,0.8253,0.8229,0.8215,0.8187,0.8048,0.826],
   };
-  const wave=[0,1,2,3,3,2,1,0,0,0];
-  let greeting=0, entry=0, waveTime=0;
+  // Time (seconds) and pose index. Hold each gesture before relaxing.
+  const gestures={
+    side:[[0,0],[.38,1],[.72,5],[1.1,8],[1.45,5],[2.35,5],[2.8,1],[3.2,0]],
+    feet:[[0,0],[.4,2],[.8,4],[1.2,6],[1.65,4],[2.1,6],[2.6,2],[3,1],[3.4,0]],
+    head:[[0,0],[.5,1],[1,7],[2.35,7],[2.85,1],[3.35,0]],
+    belly:[[0,0],[.48,1],[.92,8],[2.55,8],[3,1],[3.45,0]],
+    water:[[0,0],[.38,1],[.68,2],[1,3],[1.38,4],[1.75,3],[2.12,4],[2.5,2],[2.9,1],[3.3,0]]
+  };
+  let greeting=0,entry=0,transition=1;
+  const weights=Array(9).fill(0);
+  weights[0]=1;
   const offset={x:0,y:0,angle:0,kick:0};
   let phase=0,current;
   function swimming(){
@@ -673,31 +696,35 @@ const refreshGarden=(function garden(){
       y:220-46*cos(angle)+9*sin(2*angle)
     };
   }
-  // Keep the hand cycle running independently of taps. Dampen the old
-  // response into the new one, including when interrupted on the way out.
   function updateReaction(dt){
     const age=clock-hello;
     if(age>=4.8&&!greeting)return;
-    // Give an inverted diver more time to right itself.
-    const turn=swimming().n;
-    const transition=clips.dive&&turn>=36&&turn<=64?1.35:.85;
     greeting=(entry+(1-entry)*ease(age/transition))*ease((4.8-age)/transition);
     if(!greeting){
-      waveTime=0;
+      weights.fill(0);weights[0]=1;
       offset.x=offset.y=offset.angle=offset.kick=0;
       return;
     }
-    waveTime=(waveTime+dt*5)%wave.length;
-    const strength=1-ease((age-1.05)/.85);
-    const sway=sin(age*8)*strength, kick=sin(age*10)*strength;
+    // Follow the new pose from the actual visible mix, even during rapid taps.
+    const track=gestures[reaction];
+    const t=Math.max(0,age-transition*.54*(1-entry));
+    const end=track.findIndex(([time])=>time>t);
+    const [a,i]=end<0?track.at(-1):track[end-1];
+    const [b,j]=end<0?[a+1,i]:track[end];
+    const mix=ease((t-a)/(b-a)),follow=1-Math.exp(-dt*14);
+    for(let k=0;k<weights.length;k++){
+      const target=(k===i?1-mix:0)+(k===j?mix:0);
+      weights[k]+=(target-weights[k])*follow;
+    }
+    const strength=ease(t/.35)*(1-ease((t-1.7)/1.3));
+    const sway=sin(t*9)*strength,kick=sin(t*10)*strength;
     let x=0,y=0,angle=0,leg=0;
     switch(reaction){
-      case 'side': x=9*sway; angle=.12*sway; break;
-      case 'feet': leg=.22*kick; y=-12*Math.abs(kick); angle=.06*kick; break;
-      case 'head': angle=.13*sin(age*6)*strength; break;
-      case 'belly': y=9*sin(age*7)*strength; break;
+      case 'side': x=16*sway; angle=.14*sway; break;
+      case 'feet': leg=.32*kick; y=-13*Math.abs(kick); break;
+      case 'head': angle=-.19*strength; y=7*strength; break;
+      case 'belly': y=-16*sin(t*4)*strength; angle=.045*strength; break;
     }
-    const follow=1-Math.exp(-dt*21);
     offset.x+=(x-offset.x)*follow;
     offset.y+=(y-offset.y)*follow;
     offset.angle+=(angle-offset.angle)*follow;
@@ -708,36 +735,43 @@ const refreshGarden=(function garden(){
     const g=still?Number(!msg.hidden):greeting;
     const swim=swimming();
     const x=swim.x+(427+offset.x-swim.x)*g;
-    const y=swim.y+(164+4*sin(waveTime*2*PI/wave.length)+offset.y-swim.y)*g;
-    // Turn the body toward the greeting before changing silhouettes.
-    // Draw just one source pose, including on entry, exit and repeated taps.
-    const upright=g>=.72;
-    const scene=upright?'wave':swim.scene;
-    const n=upright?(still?3:wave[Math.floor(waveTime)]):swim.n;
+    const y=swim.y+(164+(still?0:3*sin(clock*2.5))+offset.y-swim.y)*g;
     const [hx,hy,fx,fy]=swimAxis(swim.scene,swim.n);
-    const tilt=Math.atan2(fx-hx,fy-hy);
-    const angle=still?0:upright?offset.angle:tilt*ease(g/.72);
-    const kick=upright&&!still?offset.kick:0;
-    const scale=sizes[scene][n]*(1-.09*sin(PI*g)**2);
-    const cx=scene==='dive'?centers[2*n]:0,cy=scene==='dive'?centers[2*n+1]:0;
-    current={scene,n,scale,angle,kick,x,y,cx,cy};
+    const tilt=Math.atan2(fx-hx,fy-hy)*ease(g/.72);
+    const blend=ease((g-.55)/.35);
     paint.clearRect(0,0,512,384);
-    paint.save();
-    paint.translate(256,192);
-    paint.rotate(angle);
-    paint.scale(scale,scale);
-    if(scene==='dive'){
-      paint.drawImage(sheets[Math.floor(n/12)],n%4*512,Math.floor(n%12/4)*384,512,384,-256-cx,-192-cy,512,384);
-    }else{
-      const left=upright?-torso[n]:-209;
-      const sx=n%3*418,sy=Math.floor(n/3)*418;
-      if(Math.abs(kick)>.001){
-        paint.drawImage(clips[scene],sx,sy,418,299,left,-209,418,299);
-        paint.transform(1,0,kick,1,-90*kick,0);
-        paint.drawImage(clips[scene],sx,sy+299,418,119,left,90,418,119);
-      }else paint.drawImage(clips[scene],sx,sy,418,418,left,-209,418,418);
+    // Add weighted premultiplied pixels so overlapping fur stays opaque.
+    let strongest=0;
+    function pose(scene,n,weight,angle,kick){
+      if(weight<.001)return;
+      const scale=sizes[scene][n];
+      const cx=scene==='dive'?centers[2*n]:0,cy=scene==='dive'?centers[2*n+1]:0;
+      if(weight>strongest){
+        strongest=weight;
+        current={scene,n,scale,angle,kick,x,y,cx,cy};
+      }
+      paint.save();
+      paint.globalCompositeOperation='lighter';
+      paint.globalAlpha=weight;
+      paint.translate(256,192);
+      paint.rotate(angle);
+      paint.scale(scale,scale);
+      if(scene==='dive'){
+        paint.drawImage(sheets[Math.floor(n/12)],n%4*512,Math.floor(n%12/4)*384,512,384,-256-cx,-192-cy,512,384);
+      }else{
+        const left=scene==='wave'?-torso[n]:-209;
+        const sx=n%3*418,sy=Math.floor(n/3)*418;
+        if(Math.abs(kick)>.001){
+          paint.drawImage(clips[scene],sx,sy,418,299,left,-209,418,299);
+          paint.transform(1,0,kick,1,-90*kick,0);
+          paint.drawImage(clips[scene],sx,sy+299,418,119,left,90,418,119);
+        }else paint.drawImage(clips[scene],sx,sy,418,418,left,-209,418,418);
+      }
+      paint.restore();
     }
-    paint.restore();
+    pose(swim.scene,swim.n,1-blend,tilt,0);
+    if(still&&blend)pose('wave',gestures[reaction][2][1],1,0,0);
+    else if(blend)weights.forEach((w,n)=>pose('wave',n,w*blend,offset.angle,offset.kick));
     otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%)';
   }
   let lastOcean=-1;
@@ -843,9 +877,9 @@ const refreshGarden=(function garden(){
     const y=(dyp*cos(angle)-dxp*sin(angle))/scale+cy;
     const x=(dxp*cos(angle)+dyp*sin(angle))/scale+cx-kick*Math.max(0,y-90);
     if(scene==='wave'){
-      if(y>125)return 'feet';
-      if(Math.abs(x)>83)return 'side';
-      if(y<0)return 'head';
+      if(y>116)return 'feet';
+      if(Math.abs(x)>98)return 'side';
+      if(y<-12)return 'head';
       return Math.abs(x)>45?'side':'belly';
     }
     const [hx,hy,fx,fy]=swimAxis(scene,n);
@@ -875,21 +909,23 @@ const refreshGarden=(function garden(){
     msg.textContent=replies[reaction]||'안녕! '+levels[level].reply;
     const line=document.createElement('span');
     line.textContent=lastPraise;
-    msg.append(line);
+    if(reaction==='water')msg.append(line);
     clearTimeout(timer);
     timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches)render()},4800);
   }
   garden.onclick=e=>{
-    garden.querySelectorAll('.bubble').forEach(effect=>effect.remove());
-    const rect=garden.getBoundingClientRect(),pool=sea.getBoundingClientRect();
+    const pool=sea.getBoundingClientRect();
     const tap=e.detail===0?null:press||{x:e.clientX,y:e.clientY,part:hitPart(e.clientX,e.clientY)};
     press=null;
     reaction=tap?.part||'water';
     const clientX=tap?.x??(pool.left+pool.width/2);
     const clientY=tap?.y??(pool.top+pool.height/2);
-    const x=clientX-rect.left, y=clientY-rect.top;
     refresh();
     message();
+    if(!greeting){
+      const turn=swimming().n;
+      transition=clips.dive&&turn>=36&&turn<=64?1.35:.85;
+    }
     entry=greeting;
     hello=clock;
     if(!ready)return;
@@ -898,19 +934,12 @@ const refreshGarden=(function garden(){
       return;
     }
     render();
-    if(splashes.length>=2)splashes.shift();
+    if(reaction!=='water'||splashes.length)return;
     splashes.push({time:clock,
       x:Math.round((clientX-pool.left)*854/pool.width),
       y:Math.round((clientY-pool.top)*480/pool.height)});
     shimmer.play().catch(()=>{}); // Keep procedural waves if playback is unavailable.
     drawRipples(clock);
-    for(let i=0;i<3+level;i++){
-      const b=document.createElement('i'),size=4+Math.random()*10;
-      b.className='bubble';
-      b.style.cssText='left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;--drift:'+((Math.random()-.5)*(60+level*55))+'px;animation-delay:'+i*25+'ms';
-      garden.append(b);
-      b.onanimationend=()=>b.remove();
-    }
   };
   window.addEventListener('storage',e=>{if(e.key==='life-os.daily'||!e.key)refresh()});
   document.addEventListener('visibilitychange',()=>{refresh();playback()});
