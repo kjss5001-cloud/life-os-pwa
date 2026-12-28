@@ -890,24 +890,21 @@ const refreshGarden=(function garden(){
     paint.restore();
   }
   const pupScale=.72;
-  function draw(sample,angle=0,weight=1,overlay=false,dx=0,dy=0){
+  function draw(sample,angle=0,dx=0,dy=0){
     const [id,flip,px,py]=sample;
     const [cx,cy,w,h,img]=poses[id];
     if(!img.naturalWidth)return false;
-    if(!overlay)paint.clearRect(0,0,854,480);
+    paint.clearRect(0,0,854,480);
     paint.save();
-    if(overlay)paint.globalCompositeOperation='lighter';
-    paint.globalAlpha=weight;
     paint.translate(px+dx,py+dy);
     paint.rotate(angle);
     paint.scale(flip?-pupScale:pupScale,pupScale);
     paint.drawImage(img,-cx,-cy,w,h);
     if(sample[4]!=null&&shellDay===day){
-      paint.globalCompositeOperation='source-over';
       scallop(sample[4]);
     }
     paint.restore();
-    if(weight>=.5)current={id,flip,px,py,angle,dx,dy};
+    current={id,flip,px,py,angle,dx,dy};
     return true;
   }
   // Local landmarks at changes of heading. Interpolate within each take only.
@@ -959,7 +956,7 @@ const refreshGarden=(function garden(){
     const dx=((u-px)*cos+(v-py)*sin)*(flip?-1:1)/pupScale;
     const dy=((v-py)*cos-(u-px)*sin)/pupScale;
     let part;
-    const [hx,hy,fx,fy,ax,ay]=clips.marks[id];
+    const [hx,hy,fx,fy,ax,ay]=current.marks||clips.marks[id];
     const near=(a,b,w,h)=>((dx-a)/w)**2+((dy-b)/h)**2<=1;
     const spread=level===3&&(id<110||id>=152);
     const kicking=(level===1&&id>=14&&id<=30)||(level===2&&id>=23&&id<=32);
@@ -980,6 +977,15 @@ const refreshGarden=(function garden(){
   const ease=t=>t*t*(3-2*t);
   // Ease the measured displacement at launch and landing.
   function append(key,tx=x,ty=y){
+    const from=queue.at(-1)||anchor,to=clips[key][0][0];
+    // Recover skipped samples when switching reactions within one take.
+    if(from&&from[1]===left&&key.includes('_')){
+      const start=from[0],step=Math.sign(to-start);
+      if(Math.abs(to-start)>1&&Math.abs(to-start)<=5&&
+         poses.slice(Math.min(start,to),Math.max(start,to)+1).every(Boolean)){
+        for(let id=start+step;id!==to;id+=step)queue.push([id,left,x,y]);
+      }
+    }
     for(const [id,progress,mirror] of clips[key]){
       const t=ease(progress);
       queue.push([id,left!==!!mirror,x+(tx-x)*t,y+(ty-y)*t]);
@@ -1032,6 +1038,12 @@ const refreshGarden=(function garden(){
     result.settleLeft=fixed(rest);
     result.settleRight=level===0||level===2?result.swim.slice(-1):
       fixed(level===1?[131,130,...rest]:[133,132,131,130,...rest]);
+    // Keep the lead-in and recovery on the same take at reaction seams.
+    if(level===2){
+      result.down=[[256,0,0],...source.down,[256,1,0]];
+      result.belly_feet=[...source.belly_feet,...fixed([292,291,290,289,288])];
+      result.feet_belly=[...result.belly_feet].reverse();
+    }
     result.launch=fixed([...rest].reverse());
     result.rest=fixed([rest.at(-1)]);
     result.glide=level===1?stroke([128,129,130,131,132],0):result.swim;
@@ -1046,7 +1058,7 @@ const refreshGarden=(function garden(){
   // Horizontal and vertical travel radii, then milliseconds per idle frame.
   const cruiseSettings=[[32,5,305],[172,27,125],[134,24,150],[202,42,112]];
   // Maximum alpha extent from the pose origin at scale .72, allowing ±.14 rad.
-  // Reserve 40 canvas pixels on both sides for all poses in a blended turn.
+  // Reserve 40 canvas pixels on both sides for all poses during a turn.
   const maxReach=[204,199,220,179];
   const sideInset=()=>maxReach[level]+40;
   function makeRoute(){
@@ -1070,7 +1082,7 @@ const refreshGarden=(function garden(){
           return [id,427+rx*Math.sin(wave),235-ry*Math.cos(wave)];
         });
       }
-      outward.unshift(...calm);
+      outward.unshift(...calm,...clips.launch.slice(1));
     }
     // Give the shorter return leg room to decelerate before the second turn.
     const inboundStroke=[...clips.leftSwim];
@@ -1117,7 +1129,7 @@ const refreshGarden=(function garden(){
     const sign=flip===mirror?1:-1;
     let best=Infinity,offset=0;
     const at=d=>route[(start+d+route.length)%route.length][0];
-    for(let d=-5;d<=5;d++){
+    for(let d=-10;d<=10;d++){
       const [a,b,c,e]=clips.marks[at(d)];
       const score=Math.hypot(a-sign*hx,b-hy,c-sign*fx,e-fy)+Math.abs(d)*9;
       if(score<best){best=score;offset=d;}
@@ -1200,8 +1212,179 @@ const refreshGarden=(function garden(){
     // Spend extra display frames on large changes of pose, including cut seams.
     const [a,b]=axis(anchor),[c,d]=axis(next);
     const change=Math.min(1,Math.hypot(c-a,d-b)/160);
+    // Allow extra samples through the missing sand turn and dive entry.
+    const gap=Math.abs(next[0]-anchor[0]);
+    if((level===0&&gap===10&&Math.max(next[0],anchor[0])===236)||
+       (level===2&&gap===13&&Math.max(next[0],anchor[0])===269))return 360;
     const base=turning?[235,155,175,145][level]:cadence;
     return Math.max(base+change*100,1000*distance/[95,315,215,395][level]);
+  }
+  // Register both silhouettes in otter-local coordinates. Travel is applied
+  // once, after interpolation, so the sea never enters the motion estimate.
+  const resolution=.75,W=352,H=288,cols=W/8,rows=H/8;
+  const buffer=document.createElement('canvas');
+  buffer.width=W;buffer.height=H;
+  const scratch=buffer.getContext('2d',{willReadFrequently:true});
+  const output=scratch.createImageData(W,H);
+  const samples=new Map(),fields=new Map();
+  function pixels([id,flip]){
+    const key=2*id+Number(flip);
+    if(samples.has(key))return samples.get(key);
+    const [cx,cy,w,h,img]=poses[id];
+    scratch.clearRect(0,0,W,H);
+    scratch.save();
+    scratch.translate(W/2,H/2);
+    scratch.scale((flip?-1:1)*pupScale*resolution,pupScale*resolution);
+    scratch.drawImage(img,-cx,-cy,w,h);
+    scratch.restore();
+    const data=scratch.getImageData(0,0,W,H).data;
+    // Premultiply before resampling so transparent pixels cannot darken fur.
+    const grey=new Float32Array(W*H/64);
+    for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4){
+      const a=data[i+3]/255;
+      if(!a)continue;
+      grey[(y>>3)*(W/8)+(x>>3)]+=a*(75+data[i+1])/64;
+      data[i]*=a;data[i+1]*=a;data[i+2]*=a;
+    }
+    const sample={key,data,grey};
+    if(samples.size>=8)samples.delete(samples.keys().next().value);
+    samples.set(key,sample);
+    return sample;
+  }
+  function lookup(data,w,x,y){
+    const i=(y|0)*w+(x|0),u=x-(x|0),v=y-(y|0);
+    return (data[i]*(1-u)+data[i+1]*u)*(1-v)+(data[i+w]*(1-u)+data[i+w+1]*u)*v;
+  }
+  // Symmetric optical flow. Start coarse for turns, then refine near
+  // whiskers and paws. The field describes displacement at the midpoint.
+  function register(a,b,w,h){
+    let dx=new Float32Array(w*h),dy=new Float32Array(w*h);
+    if(w>14){
+      const halve=src=>{
+        const dst=new Float32Array(w*h/4);
+        for(let y=0,k=0;y<h;y+=2)for(let x=0;x<w;x+=2)
+          dst[k++]=lookup(src,w,x+.5,y+.5);
+        return dst;
+      };
+      const coarse=register(halve(a),halve(b),w/2,h/2);
+      for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+        dx[y*w+x]=2*lookup(coarse.dx,w/2,x/2-.25,y/2-.25);
+        dy[y*w+x]=2*lookup(coarse.dy,w/2,x/2-.25,y/2-.25);
+      }
+    }
+    let u=new Float32Array(w*h),v=new Float32Array(w*h);
+    const sum=new Float32Array(w*h),diff=new Float32Array(w*h);
+    for(let pass=0;pass<12;pass++){
+      for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+        const i=y*w+x,l=dx[i]/2,m=dy[i]/2;
+        const p=x-l<0||x-l>=w-1||y-m<0||y-m>=h-1?0:lookup(a,w,x-l,y-m);
+        const q=x+l<0||x+l>=w-1||y+m<0||y+m>=h-1?0:lookup(b,w,x+l,y+m);
+        sum[i]=(p+q)*.25;diff[i]=p-q;
+      }
+      for(let i=w+1;i<w*(h-1)-1;i++){
+        const gx=sum[i+1]-sum[i-1],gy=sum[i+w]-sum[i-w];
+        const d=diff[i],step=d/(gx*gx+gy*gy+d*d*.5+100);
+        u[i]=dx[i]*.5+(dx[i-1]+dx[i+1]+dx[i-w]+dx[i+w])*.125+gx*step*.65;
+        v[i]=dy[i]*.5+(dy[i-1]+dy[i+1]+dy[i-w]+dy[i+w])*.125+gy*step*.65;
+      }
+      [dx,u]=[u,dx];[dy,v]=[v,dy];
+    }
+    return {dx,dy};
+  }
+  // Nose positions (canvas pixels relative to the travel origin). On these
+  // cuts the face moves further than the local fur texture can be tracked.
+  const noseKeys=[
+    {236:[110,-40],226:[66,30],225:[40,45],224:[-2,50],223:[-26,46],222:[-94,34]},
+    {147:[52,-20],148:[96,-26]},
+    {205:[104,-30],256:[120,-29],269:[74,60],232:[14,0],233:[48,-10],234:[74,-20],309:[122,-18]},
+    {138:[-118,-34],140:[-134,-18]}
+  ];
+  function alignFace(field,a,b){
+    const keys=noseKeys[level],p=keys[a.key>>1],q=keys[b.key>>1];
+    if(!p||!q)return;
+    const x0=a.key%2?-p[0]:p[0],x1=b.key%2?-q[0]:q[0];
+    const vx=x1-x0,vy=q[1]-p[1];
+    if(Math.hypot(vx,vy)>125)return;
+    for(let i=0;i<cols*rows;i++){
+      const x=((i%cols)*8+4-W/2)/resolution-(x0+x1)/2;
+      const y=((i/cols|0)*8+4-H/2)/resolution-(p[1]+q[1])/2;
+      const weight=1-ease(Math.min(1,Math.hypot(x,y)/72));
+      field.dx[i]+=(vx*resolution/8-field.dx[i])*weight;
+      field.dy[i]+=(vy*resolution/8-field.dy[i])*weight;
+    }
+  }
+  function motionField(a,b){
+    const key=a.key*1024+b.key;
+    if(!fields.has(key)){
+      if(fields.size>=128)fields.delete(fields.keys().next().value);
+      const field=register(a.grey,b.grey,cols,rows);
+      alignFace(field,a,b);
+      // Only visit tiles near the silhouette, with a margin for displacement.
+      const tiles=[];
+      for(let y=0;y<rows-1;y++)for(let x=0;x<cols-1;x++){
+        let occupied=false;
+        for(let v=Math.max(0,y-2);v<=Math.min(rows-1,y+3)&&!occupied;v++)
+          for(let u=Math.max(0,x-2);u<=Math.min(cols-1,x+3);u++)
+            if(a.grey[v*cols+u]||b.grey[v*cols+u]){occupied=true;break}
+        if(occupied)tiles.push(y*cols+x);
+      }
+      fields.set(key,{...field,tiles});
+    }
+    return fields.get(key);
+  }
+  function channel(data,i,u,v){
+    const j=i+4*W;
+    return (data[i]*(1-u)+data[i+4]*u)*(1-v)+(data[j]*(1-u)+data[j+4]*u)*v;
+  }
+  const offsetsX=new Float32Array(cols*rows),offsetsY=new Float32Array(cols*rows);
+  function interpolate(next,t,px,py){
+    const a=pixels(anchor),b=pixels(next),{dx,dy,tiles}=motionField(a,b);
+    const src=a.data,dst=b.data,out=output.data;
+    // Move texture throughout the interval. Limit the handoff of detail
+    // (especially eyes and nose) to the middle third of the aligned take.
+    const blend=ease(Math.max(0,Math.min(1,3*t-1))),contrast=4*t*(1-t);
+    for(let i=0;i<cols*rows;i++){
+      const mx=Math.max(0,Math.min(cols-1.001,i%cols+(.5-t)*dx[i]));
+      const my=Math.max(0,Math.min(rows-1.001,(i/cols|0)+(.5-t)*dy[i]));
+      offsetsX[i]=8*lookup(dx,cols,mx,my);
+      offsetsY[i]=8*lookup(dy,cols,mx,my);
+    }
+    out.fill(0);
+    for(const tile of tiles){
+      const x0=4+(tile%cols)*8,y0=4+(tile/cols|0)*8;
+      for(let y=y0;y<y0+8;y++){
+        const v=(y-y0+.5)/8;
+        const lx=offsetsX[tile]*(1-v)+offsetsX[tile+cols]*v;
+        const ly=offsetsY[tile]*(1-v)+offsetsY[tile+cols]*v;
+        const rx=offsetsX[tile+1]*(1-v)+offsetsX[tile+cols+1]*v;
+        const ry=offsetsY[tile+1]*(1-v)+offsetsY[tile+cols+1]*v;
+        for(let x=x0;x<x0+8;x++){
+          const u=(x-x0+.5)/8,sx=lx+(rx-lx)*u,sy=ly+(ry-ly)*u;
+          const ax=x-t*sx,ay=y-t*sy,bx=ax+sx,by=ay+sy;
+          if(ax<0||bx<0||ay<0||by<0||ax>=W-1||bx>=W-1||ay>=H-1||by>=H-1)continue;
+          const i=((ay|0)*W+(ax|0))*4,j=((by|0)*W+(bx|0))*4;
+          const fx=ax-(ax|0),fy=ay-(ay|0),gx=bx-(bx|0),gy=by-(by|0);
+          const p=channel(src,i+3,fx,fy),q=channel(dst,j+3,gx,gy);
+          const alpha=p*(1-t)+q*t;
+          if(alpha<1)continue;
+          const k=(y*W+x)*4;
+          const edge=ease(alpha/255);
+          out[k+3]=alpha+(255*ease(edge)-alpha)*contrast;
+          const weight=p<10||q<10?t:blend;
+          const scale=255/(p*(1-weight)+q*weight);
+          for(let c=0;c<3;c++)out[k+c]=(channel(src,i+c,fx,fy)*(1-weight)+channel(dst,j+c,gx,gy)*weight)*scale;
+        }
+      }
+    }
+    scratch.putImageData(output,0,0);
+    paint.clearRect(0,0,854,480);
+    paint.drawImage(buffer,px-W/(2*resolution),py-H/(2*resolution),W/resolution,H/resolution);
+    const [id,flip]=t<.5?anchor:next;
+    const marks=clips.marks[anchor[0]].map((value,i)=>{
+      const sign=sample=>i%2===0&&sample[1]!==flip?-1:1;
+      return value*sign(anchor)*(1-t)+clips.marks[next[0]][i]*sign(next)*t;
+    });
+    current={id,flip,px,py,angle:0,dx:0,dy:0,marks};
   }
   let renderedAt;
   function tick(now){
@@ -1235,24 +1418,8 @@ const refreshGarden=(function garden(){
         const follow=1-Math.exp(-dt/(level===0?180:120));
         const px=current.px+(mix(anchor[2],next[2])-current.px)*follow;
         const py=current.py+(mix(anchor[3],next[3])-current.py)*follow;
-        const [a,b]=axis(anchor),[c,d]=axis(next);
-        const delta=Math.atan2(a*d-b*c,a*c+b*d);
-        const confidence=Math.min(1,Math.hypot(a,b)/175,Math.hypot(c,d)/175);
-        const angle=turning?0:.14*Math.tanh(delta/.14)*confidence;
-        // Blend aligned poses with complementary alpha on the transparent canvas.
-        // A shallow S curve spans the full interval without a stop at each pose.
-        const blend=.65*t+.35*ease(t);
         const shell=anchor[4]!=null&&next[4]!=null?mix(anchor[4],next[4]):undefined;
-        // The sand take skips damaged frames. Align the faces across that
-        // gap and through the front turn, keeping the travel origin separate.
-        let dx=0,dy=0;
-        if(level===0&&turnIds.has(anchor[0])&&turnIds.has(next[0])&&anchor[1]===next[1]){
-          const [hx,hy]=clips.marks[anchor[0]],[nx,ny]=clips.marks[next[0]];
-          dx=(nx-hx)*pupScale*(anchor[1]?-1:1);
-          dy=(ny-hy)*pupScale;
-        }
-        if(blend<1)draw([anchor[0],anchor[1],px,py],angle*t,1-blend,false,dx*t,dy*t);
-        if(blend>0)draw([next[0],next[1],px,py],angle*(t-1),blend,blend<1,dx*(t-1),dy*(t-1));
+        interpolate(next,t,px,py);
         if(shell!=null&&shellDay===day){
           paint.save();
           paint.translate(px,py);
@@ -1287,7 +1454,7 @@ const refreshGarden=(function garden(){
         shellDay=day;
         // A new message replaces any visible shell immediately.
         if(choice!==0&&(queue.shell||motion.matches)){
-          if(current)draw([current.id,current.flip,current.px,current.py],current.angle,1,false,current.dx,current.dy);
+          if(current)draw([current.id,current.flip,current.px,current.py],current.angle,current.dx,current.dy);
           // Finish the return without replaying a shell behind the words.
           if(anchor)anchor=anchor.slice(0,4);
           queue=queue.filter(sample=>sample[4]==null);
@@ -1329,6 +1496,7 @@ const refreshGarden=(function garden(){
     const next=Number.isInteger(configured)&&configured>=1&&configured<=4?configured-1:0;
     if(level===next&&(!shellDay||shellDay===day))return;
     shellDay=null;
+    samples.clear();fields.clear();
     level=next;stage=levels[level];clips=swimClips(cuts[level]);
     if(level===3)calibrate([[46,112,-58,-164,35,14,-32],[108,103,-52,-151,41,23,-39]]);
     calibrate(poseKeys[level]);
