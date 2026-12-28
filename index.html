@@ -55,7 +55,10 @@ h2{font-size:19px;margin:22px 0 12px}
 #mood{width:min(45%,170px);min-height:60px;white-space:nowrap}
 #garden{display:block;width:calc(100% + 32px);margin:10px -16px 0;isolation:isolate;position:relative;overflow:hidden;color:white;background:none;padding:32px 0 42px;border:0;touch-action:manipulation}
 #sea{display:block;position:relative;aspect-ratio:854/480;overflow:hidden;background:#091321}
-#sea video{display:block;width:100%;height:100%;filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
+#sea video,#reef,#otter{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#sea video{opacity:.58;mask-image:linear-gradient(90deg,black 8%,transparent 13% 82%,black 89%)}
+#otter{width:49.8829%;height:56.6667%;will-change:transform;filter:brightness(1.18) drop-shadow(0 7px 8px #04152755)}
+#sea video,#reef{filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
 #sea:after{content:'';position:absolute;inset:auto 0 0;height:var(--growth);background:linear-gradient(90deg,#03e698,transparent 23% 77%,#03e698);mask-image:linear-gradient(transparent,black 65%);opacity:var(--glow,0);mix-blend-mode:screen;transition:height 1.3s,opacity 1s}
 .ripple{position:absolute;width:36%;aspect-ratio:2;border:1px solid #bbfffa;border-radius:50%;pointer-events:none;animation:ripple 1.35s ease-out both}
 @keyframes ripple{from{transform:translate(-50%,-50%) scale(.08)}to{transform:translate(-50%,-50%) scale(1.65);opacity:0}}
@@ -66,7 +69,7 @@ h2{font-size:19px;margin:22px 0 12px}
 #pet-state{left:17px;color:var(--mint);font-weight:650}
 #hint{right:17px;color:#c6daed}
 #pet-state,#hint,#pet-msg{z-index:1;pointer-events:none}
-#pet-msg{position:absolute;top:34%;left:0;width:100%;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 4px #000;animation:caption 4.8s both}
+#pet-msg{position:absolute;top:calc(50% - 5px);left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;background:#041729b8;border-radius:16px;padding:7px 14px;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 4px #000;animation:caption 4.8s both}
 #pet-msg span{display:block;font-weight:500;color:#bceeea;font-size:13px}
 @keyframes caption{0%,100%{opacity:0}5%,90%{opacity:1}}
 .bubble{position:absolute;pointer-events:none;border:1px solid #bcffffaa;border-radius:50%;box-shadow:inset 1px 2px 3px #fff7;animation:rise 1.6s ease-out forwards}
@@ -106,7 +109,7 @@ body:has(#pdf-view[open]){overflow:hidden}
 </header>
 
 <button id="garden" aria-label="해달에게 인사하고 응원 듣기" aria-describedby="pet-state">
-  <span id="sea"><video id="sea-video" muted loop playsinline preload="auto" aria-hidden="true" src="garden2.mp4#t=0.001"></video></span>
+  <span id="sea" aria-hidden="true"><canvas id="reef" width="854" height="480"></canvas><video id="sea-video" muted loop playsinline preload="auto" aria-hidden="true" src="garden2.mp4#t=0.001"></video><canvas id="otter" width="426" height="272"></canvas></span>
   <span id="pet-state">바다 정원</span><span id="hint">해달을 눌러 보세요</span>
   <span id="pet-msg" role="status" hidden></span>
 </button>
@@ -286,16 +289,115 @@ const refreshGarden=(function garden(){
     {speed:1.1,green:1.22,light:1.17,glow:.15,reply:'신난다! 같이 헤엄치자!'},
     {speed:1.35,green:1.44,light:1.25,glow:.24,reply:'우리 정원이 활짝 피었어!'}
   ];
-  let level=0,visible=false,timer,greeting,day,lastPraise;
+  let level=0,visible=false,timer,day,lastPraise;
   const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+  const otter=$('otter'), reef=$('reef');
+  let frame,previous,clock=0,ready=false,hello=-10;
+  let x=365,y=215,dir=1,leg;
+  const random=(a,b)=>a+Math.random()*(b-a);
+  const ease=t=>t*t*(3-2*t);
+  function route(){
+    leg={x,y,toX:dir>0?random(565,660):random(190,290),toY:random(135,338),
+      bend:random(-64,64),start:clock,duration:random(3.4,5.6)};
+  }
+  // Rebuild the empty water from unobstructed areas of the three source frames.
+  async function prepare(){
+    const [side,left,front]=await Promise.all(['0.25','1.75','3.25'].map(async time=>{
+      const img=new Image();
+      img.src='garden-'+time+'.webp';
+      await img.decode();
+      return img;
+    }));
+    const ctx=reef.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(left,0,0);
+    ctx.drawImage(left,278,0,40,480,278,0,240,480);
+    ctx.drawImage(front,518,0,336,480,518,0,336,480);
+    ctx.drawImage(side,240,350,285,130,240,350,285,130);
+    const water=ctx.getImageData(0,0,854,480).data;
+    // Keep source pixels, including fine whiskers, with a soft difference matte.
+    function sprite(img,sx,sy,w,h){
+      const tile=document.createElement('canvas');
+      tile.width=w;tile.height=h;
+      const c=tile.getContext('2d');
+      c.drawImage(img,-sx,-sy);
+      const pixels=c.getImageData(0,0,w,h),p=pixels.data;
+      for(let i=0;i<p.length;i+=4){
+        const u=sx+i/4%w,v=sy+Math.floor(i/4/w),j=4*(854*v+u);
+        const delta=Math.max(p[i]-water[j],water[j+2]-p[i+2]);
+        p[i+3]=(delta-9)*18;
+        if(img===front && v>378 && u<201)p[i+3]=0;
+      }
+      c.putImageData(pixels,0,0);
+      return tile;
+    }
+    const swim=sprite(side,176,66,426,272),look=sprite(front,146,230,365,207);
+    const paint=otter.getContext('2d');
+    let pose,lastKick;
+    function draw(tile){
+      const kick=tile===look?0:Math.round(14*Math.sin(clock*5.5));
+      if(pose===tile && kick===lastKick)return;
+      lastKick=kick;
+      pose=tile;
+      paint.clearRect(0,0,426,272);
+      if(tile===look){
+        paint.drawImage(tile,30,32);
+        return;
+      }
+      // Paddle the hind feet and tail while preserving the original face.
+      for(let col=0;col<120;col+=2){
+        paint.drawImage(tile,col,0,2,272,col,Math.round(kick*(1-col/120)**2),2,272);
+      }
+      paint.drawImage(tile,120,0,306,272,120,0,306,272);
+    }
+    otter.setPose=face=>draw(face?look:swim);
+    ready=true;
+    route();
+    render();
+    playback();
+  }
+  function render(){
+    const age=clock-hello, greeting=age<1.85;
+    const t=Math.min(1,(clock-leg.start)/leg.duration);
+    const turn=clock-leg.start-leg.duration;
+    const face=greeting||turn>0;
+    if(!greeting){
+      x=leg.x+(leg.toX-leg.x)*ease(t);
+      y=leg.y+(leg.toY-leg.y)*ease(t)+leg.bend*Math.sin(Math.PI*t);
+      if(turn>.46){dir*=-1;route()}
+    }
+    const wave=Math.sin(clock*3.6);
+    const nod=greeting?Math.sin(age*10)*Math.exp(-age*.85):0;
+    const angle=face?-18+nod*16:12+wave*4+(leg.toY-leg.y)*.055;
+    const lift=greeting?ease(Math.min(1,age/.36,(1.85-age)/.36)):0;
+    const scale=face ? .83-lift*.16+nod*.035 : .66+y*.00034;
+    const px=Math.max(170,Math.min(684,x));
+    const depth=Math.max(115,Math.min(365,y+wave*9));
+    const py=depth+(96-depth)*lift-nod*12;
+    otter.setPose(face);
+    otter.style.transform='translate('+((px-213)/426*100)+'%,'+((py-136)/272*100)+'%) scale('+(face?-scale:dir*scale)+','+scale+') rotate('+angle+'deg)';
+  }
+  function tick(now){
+    const dt=previous?Math.min(.05,(now-previous)/1000):0;
+    previous=now;
+    const step=dt*(clock-hello<1.85?1:.8+.13*level);
+    if(clock-hello<1.85)leg.start+=step;
+    clock+=step;
+    render();
+    frame=requestAnimationFrame(tick);
+  }
+  prepare().catch(err=>console.error('정원 이미지 로드 실패',err));
   function updateSpeed(){
-    video.playbackRate=levels[level].speed+(greeting ? .65 : 0);
+    video.playbackRate=levels[level].speed;
   }
   function playback(){
-    if(!visible||document.hidden||motion.matches){
+    cancelAnimationFrame(frame);
+    previous=0;
+    if(motion.matches && ready){hello=-10;render()}
+    if(!visible||document.hidden||motion.matches||!ready){
       video.pause();
       return;
     }
+    frame=requestAnimationFrame(tick);
     updateSpeed();
     video.play().catch(()=>{});
   }
@@ -323,25 +425,28 @@ const refreshGarden=(function garden(){
     msg.hidden=true;
     void msg.offsetWidth;
     msg.hidden=false;
-    msg.textContent=levels[level].reply;
+    msg.textContent='안녕! '+levels[level].reply;
     const line=document.createElement('span');
     line.textContent=lastPraise;
     msg.append(line);
     clearTimeout(timer);
-    timer=setTimeout(()=>{msg.hidden=true},4800);
+    timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches)render()},4800);
   }
   garden.onclick=e=>{
     garden.querySelectorAll('.ripple,.bubble').forEach(effect=>effect.remove());
     refresh();
     message();
-    if(motion.matches)return;
-    clearTimeout(greeting);
-    greeting=setTimeout(()=>{greeting=null;updateSpeed()},1900);
-    updateSpeed();
-    video.play().catch(()=>{});
-    const rect=garden.getBoundingClientRect();
-    const x=e.detail?e.clientX-rect.left:rect.width/2;
-    const y=e.detail?e.clientY-rect.top:rect.height*.62;
+    if(!ready)return;
+    if(motion.matches){
+      otter.setPose(true);
+      otter.style.transform='translate(50%,-15%) scale(-.67,.67) rotate(-18deg)';
+      return;
+    }
+    hello=clock;
+    render();
+    const rect=garden.getBoundingClientRect(),pet=otter.getBoundingClientRect();
+    const x=pet.left+pet.width/2-rect.left;
+    const y=pet.top+pet.height/2-rect.top;
     for(let i=0;i<5+level*5;i++){
       const b=document.createElement('i'),size=4+Math.random()*10;
       b.className=i<2?'ripple':'bubble';
