@@ -136,6 +136,18 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .interlude h3{font-size:16px;margin:0}
 .interlude header span{color:var(--accent);font-size:12px;font-weight:600}
 .interlude a{text-decoration:none;color:inherit}
+.interlude .jump{display:flex;align-items:center;gap:7px;min-height:44px;font-size:13px;line-height:1.5}
+.jump:after{content:'›';margin-left:auto;color:var(--muted);font-size:18px}
+.jump svg{color:var(--accent);width:17px;flex:none}
+.interlude footer{display:flex;gap:8px}
+.interlude footer button{background:#ffffff09;color:white;border:1px solid var(--line);border-radius:13px;min-height:44px;font-size:13px}
+.interlude footer button{flex:1;font-weight:600}
+.interlude footer button:last-child{background:var(--accent);color:#102035}
+.interlude footer svg{width:16px;margin-right:5px}
+.interlude [aria-pressed=true] svg{fill:currentColor}
+.tracks{display:flex;gap:5px;margin:12px 0}
+.tracks i{flex:1;height:5px;border-radius:4px;background:#ffffff17;transition:background .25s}
+.tracks .filled{background:var(--accent)}
 .runs{margin-bottom:8px;padding:0 14px}
 .period{cursor:pointer;min-height:49px;gap:6px}
 .period::-webkit-details-marker{display:none}
@@ -177,7 +189,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .sectionTitle small{font-size:11px;color:var(--muted);font-weight:500}
 #tiles .st{margin-top:5px;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #tiles time{display:block;margin-top:6px;font-size:11px;font-weight:400;color:var(--muted)}
-.interlude .filters{margin:12px 0 0}
+.interlude:not(.life) .filters{margin:12px 0 0}
 .interlude textarea{resize:vertical;line-height:1.5}
 .interlude .route{overflow-wrap:anywhere}
 #dcontent .who>span+span{flex:none}
@@ -185,6 +197,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .filters button,.linkBtn{border:1px solid var(--line);border-radius:14px;background:#ffffff06;color:var(--muted);padding:9px 12px;font-size:13px;min-height:40px}
 .filters [aria-pressed=true],.linkBtn[aria-pressed=true]{color:var(--mint);background:#63f6d315;border-color:#63f6d344}
 .linkBtn{color:var(--mint);margin-top:10px}
+.interlude.life{--accent:#aecaff;margin-top:0}
 .interlude .route{display:flex;justify-content:space-between;align-items:center;gap:6px;border:none;border-top:1px solid var(--line);margin-top:12px;background:none;color:var(--accent);width:100%;padding:12px 0 0;font-size:13px;text-align:left}
 .route:after{content:'›'}
 #dcontent .body{font-size:14px;line-height:1.6}
@@ -294,7 +307,7 @@ function renderDetail(id,c){
     <header><h3>항목별 메모</h3><span role="status"></span></header>
     <div class="filters">${sections[id].map(([key,label])=>`<button data-note="${key}">${label}</button>`).join('')}</div>
     <textarea rows="2" maxlength="500"></textarea>
-    ${schedule?`<a class="route" href="${TILES[5].href}">스케줄러 열기</a>
+    ${schedule?`<button class="route" id="wardrobe">생활에서 옷장 확인</button>
       <button class="route" onclick="goTab('cleanup')">${place?'저장 글에서 찾은 곳 · '+escapeText(place):'정리에서 가고 싶은 곳 적기'}</button>`:
       `<button class="route" onclick="goTab('schedule')">일정에서 장소 후보 보기</button>`}
   </section>`;
@@ -313,18 +326,20 @@ function renderDetail(id,c){
   }
   for(const button of buttons)button.onclick=()=>selectNote(button);
   selectNote(buttons[0]);
+  if(schedule)panel.querySelector('#wardrobe').onclick=()=>{
+    savePanel('life-os.habits',{...habitState(),index:3});
+    goTab('life');
+  };
   const related=(automationItems()||[]).filter(item=>runMatches(id,item));
-  if(related.length){
-    const button=document.createElement('button');
-    button.className='nextRun';
-    button.onclick=()=>goTab('auto',id);
-    panel.append(button);
-    button.refresh=()=>{
-      const next=nextRun(related);
-      button.innerHTML=next?`다음 실행 <strong>${next.label}</strong><span>${escapeText(next.name)}</span>`:`관련 자동화 ${related.length}개`;
-    };
-    button.refresh();
-  }
+  const button=document.createElement('button');
+  button.className='nextRun';
+  button.onclick=()=>goTab('auto',id);
+  panel.append(button);
+  button.refresh=()=>{
+    const next=nextRun(related);
+    button.innerHTML='자동화 현황'+(next?`<strong>${next.label}</strong><span>다음 실행 · ${escapeText(next.name)}</span>`:related.length?`<span>관련 자동화 ${related.length}개</span>`:'');
+  };
+  button.refresh();
 }
 const localFallback=new Map();
 function readPanel(key){
@@ -335,13 +350,14 @@ function savePanel(key,value){
   try{localStorage.setItem(key,JSON.stringify(value));localFallback.delete(key)}
   catch{localFallback.set(key,value)}
 }
+const dayNumber=()=>Math.floor(Date.parse(seoulDay())/86400000);
 const homeRun=document.getElementById('homeRun');
 homeRun.refresh=()=>{
   const items=automationItems();
   homeRun.hidden=!items?.length;
   if(homeRun.hidden)return;
   const next=nextRun(items);
-  homeRun.innerHTML=icon('auto')+'자동화 '+(next?
+  homeRun.innerHTML=icon('auto')+'자동화 현황 '+(next?
     `<strong>${next.label}</strong><span>${escapeText(next.name)}</span>`:`<span>전체 ${items.length}개</span>`);
 };
 const refreshNext=()=>document.querySelectorAll('.nextRun,.upcoming').forEach(el=>el.refresh());
@@ -388,6 +404,42 @@ function automationItems(){
     const name=plainName(item.name);
     return {...item,name,state:item.state||states.get(aliases[name]||name)||'미확인'};
   });
+}
+const habits=[
+  ['돈','오늘 쓴 돈 중 한 건만 확인하기'],
+  ['건강','가볍게 걷고 걸음 수 확인하기'],
+  ['일','눈에 띄는 공고 하나 추려 두기'],
+  ['옷장','코스에 어울리는 옷 한 벌 고르기']
+];
+function habitState(){
+  const saved=readPanel('life-os.habits');
+  return saved?.day===seoulDay()&&habits[saved.index]&&Array.isArray(saved.done)?saved:{day:seoulDay(),index:dayNumber()%habits.length,done:[]};
+}
+function mountLife(box){
+  const state=habitState(),i=state.index,done=state.done.includes(i);
+
+  box.innerHTML=`<header><h3>생활 체크</h3><span>오늘 ${state.done.length} / 4</span></header>
+    <div class="tracks">${habits.map((_,j)=>`<i class="${state.done.includes(j)?'filled':''}"></i>`).join('')}</div>
+    <div class="filters">${habits.map(([name],j)=>`<button data-habit="${j}" aria-pressed="${i===j}">${name}${state.done.includes(j)?' ✓':''}</button>`).join('')}</div>
+    <a class="jump" href="${DATA.life?.[i]?.href||TILES[i+2].href}">${icon(['money','health','job','shirt'][i])}${habits[i][1]}</a>
+    <footer><button>다른 일 보기</button><button aria-pressed="${done}">${done?'완료 취소':'해냈어요 ✓'}</button></footer>
+    <button class="route" onclick="goTab('schedule')">일정에서 코디 확인</button>
+    <a class="jump" href="${DATA.life?.[3]?.href||TILES[5].href}">${icon('shirt')}옷장에서 조합해 보기</a>`;
+  const [draw,check]=box.querySelectorAll('footer button');
+  function update(){
+    if(state.day===seoulDay())savePanel('life-os.habits',state);
+    mountLife(box);
+  }
+  box.querySelectorAll('[data-habit]').forEach(b=>b.onclick=()=>{state.index=Number(b.dataset.habit);update()});
+  draw.onclick=()=>{
+    const next=[1,2,3].map(n=>(i+n)%habits.length).find(n=>!state.done.includes(n));
+    state.index=next??(i+1)%habits.length;
+    update();
+  };
+  check.onclick=()=>{
+    state.done=done?state.done.filter(n=>n!==i):[...state.done,i];
+    update();
+  };
 }
 const tileIcons=['schedule','cleanup','money','health','job','shirt'];
 const firstLine=value=>String(value||'').split(/<br\s*\/?>/i)[0].trim();
@@ -500,8 +552,10 @@ function goTab(id,filter=''){
   if(sections[id]){
     renderDetail(id,c);
   }else if(id==='life'){
-    c.innerHTML=(DATA.life||[]).map((t,i)=>
-      `<a class="tile" style="margin-bottom:10px" href="${t.href}">${icon(['money','health','job','shirt'][i]||'life')}${plainName(t.name)}<small>${t.when}</small><span class="st">${t.body}</span></a>`).join('')||`<div class="card">${DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…'}</div>`;
+    c.innerHTML='<section class="card interlude life"></section>'+((DATA.life||[]).map((t,i)=>
+      `<a class="tile" style="margin-bottom:10px" href="${t.href}">${icon(['money','health','job','shirt'][i]||'life')}${plainName(t.name)}<small>${t.when}</small><span class="st">${t.body}</span></a>`).join('')||`<div class="card">${DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…'}</div>`)
+      +`<button class="linkBtn" onclick="goTab('auto','life')">생활 자동화 현황 ›</button>`;
+    mountLife(c.querySelector('.life'));
   }else if(id==='auto'){
     renderRuns(c,filter);
   }else if(id==='req'){
@@ -510,7 +564,7 @@ function goTab(id,filter=''){
        <div class="body">${escapeText(p.stage)}<strong>다음 · ${escapeText(p.next)}</strong>${p.blocked&&p.blocked!=='없음'?'대기 사유 · '+escapeText(p.blocked):''}</div>
        <button class="linkBtn" data-request="${i}">다음 작업으로 지시 작성</button>
        ${p.name.includes('게임')?'<button class="linkBtn" onclick="document.getElementById(&quot;report&quot;).click()">보고서 보기 ›</button>':''}</div>`).join('');
-    c.innerHTML=rows+`<button class="linkBtn" style="margin:0 0 16px" onclick="goTab('auto','req')">프로젝트 자동화 확인</button>
+    c.innerHTML=rows+`<button class="linkBtn" style="margin:0 0 16px" onclick="goTab('auto','req')">프로젝트 자동화 현황 ›</button>
     <div class="card"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
       <label>내용</label><textarea id="reqtext" rows="3" placeholder="무엇을 해 드릴까요?"></textarea>
