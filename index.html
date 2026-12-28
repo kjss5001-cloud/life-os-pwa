@@ -193,7 +193,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .linkBtn{color:var(--mint);margin-top:10px}
 .interlude .nextRun{min-height:44px;cursor:pointer;touch-action:manipulation;scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom))}
 .interlude .nextRun>*{pointer-events:none}
-.life-links .detailLink{padding-block:6px}
+.life-links .detailLink{padding-block:29px}
 .interlude.life{--accent:var(--mint);padding:12px;background:linear-gradient(145deg,#15364a,#102036 72%)}
 .life .shell-row{flex-wrap:wrap;margin:7px 0 0;padding-top:8px;border-top:1px solid var(--line)}
 @media(max-width:360px){
@@ -220,11 +220,11 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .route:after{content:'›'}
 #dcontent .body{font-size:14px;line-height:1.6}
 #dcontent .body strong{display:block;color:#eef7ff;margin:8px 0}
-.project-card{padding:10px 12px;margin-bottom:8px}
-#dcontent .project-card .who{font-size:14px;margin-bottom:4px}
-#dcontent .project-card .body{font-size:13px;line-height:1.45}
-#dcontent .project-card .body strong{margin:4px 0}
-.project-card .linkBtn{font-size:12px;padding:6px 10px;min-height:34px;margin-top:6px}
+.project-card{padding:7px 12px;margin-bottom:6px}
+#dcontent .project-card .who{font-size:14px;margin-bottom:0}
+#dcontent .project-card .body{font-size:13px;line-height:1.4;margin-top:2px;word-break:keep-all}
+#dcontent .project-card .body strong{display:inline-block;margin:0}
+.project-card .linkBtn{font-size:12px;padding:6px 10px;min-height:34px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -681,8 +681,8 @@ function goTab(id,filter=''){
   }else if(id==='req'){
     const rows=(DATA.projects||[]).map((p,i)=>
       `<div class="card project-card"><div class="who"><span>${icon('req')}${escapeText(plainName(p.name))}</span><span>${escapeText(p.owner)}</span></div>
-       <div class="body">${escapeText(p.stage)}<strong>다음 · ${escapeText(p.next)}</strong>${p.blocked&&p.blocked!=='없음'?'대기 사유 · '+escapeText(p.blocked):''}</div>
-       <button class="linkBtn" data-request="${i}">다음 작업으로 지시 작성</button>
+       <div class="body">${escapeText(p.stage)} <strong>→ ${escapeText(p.next)}</strong>${p.blocked&&p.blocked!=='없음'?'<br>'+escapeText(p.blocked):''}</div>
+       <button class="linkBtn" data-request="${i}">지시 작성</button>
        ${p.name.includes('게임')?'<a class="linkBtn" style="display:inline-block;text-decoration:none" href="https://chatgpt.com/c/6b2942a0-15b4-83e8-bef6-978b170e7f27">GPT 작업창 ›</a>':''}</div>`).join('');
     c.innerHTML=rows+`<div class="card"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
