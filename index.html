@@ -851,58 +851,29 @@ const refreshGarden=(function garden(){
     const img=seaFrames[seaIndex];
     if(img?.naturalWidth)water.drawImage(img,0,0,854,480);
   }
-  // Entry pose, first and last source frame, shell center relative to the pup.
-  const shellTakes=[
-    ['idle',101,121,44,61],
-    ['belly',38,49,15,-10],
-    ['belly',297,303,-7,-22],
-    ['belly',71,64,-5,-30]
-  ];
   let shellDay;
-  function scallop(progress){
-    const [,,,sx,sy]=shellTakes[level];
-    const lift=Math.min(1,progress*4,(1-progress)*4);
-    if(lift<=0)return;
-    paint.save();
-    paint.translate(sx+35*(1-lift),sy+58*(1-lift));
-    paint.rotate(-.18+.32*Math.sin(progress*Math.PI*2));
-    paint.globalAlpha=lift;
-    paint.scale(lift,lift);
-    paint.shadowColor='#441e2b99';paint.shadowBlur=7;paint.shadowOffsetY=4;
-    paint.beginPath();paint.moveTo(-10,27);
-    paint.lineTo(-34,0);
-    paint.quadraticCurveTo(-44,-12,-30,-16);
-    paint.quadraticCurveTo(-28,-29,-16,-25);
-    paint.quadraticCurveTo(0,-39,16,-25);
-    paint.quadraticCurveTo(28,-29,30,-16);
-    paint.quadraticCurveTo(44,-12,34,0);
-    paint.lineTo(10,27);paint.closePath();
-    const pearl=paint.createLinearGradient(0,-30,0,26);
-    pearl.addColorStop(0,'#fff8df');pearl.addColorStop(.48,'#ffb893');pearl.addColorStop(1,'#d56364');
-    paint.fillStyle=pearl;paint.fill();
-    paint.shadowBlur=paint.shadowOffsetY=0;
-    paint.strokeStyle='#ffebc8';paint.lineWidth=2;paint.stroke();
-    for(const dx of [-30,-16,0,16,30]){
-      paint.beginPath();paint.moveTo(dx*.16,23);
-      paint.quadraticCurveTo(dx*.6,0,dx,Math.abs(dx)*.38-27);
-      paint.strokeStyle='#fff3daac';paint.lineWidth=3;paint.stroke();
-    }
-    paint.restore();
-  }
+  // Wrist midpoint in unmirrored canvas pixels, in source-frame order.
+  // Paddle, alternating belly pats, then the garden pup's clasp and wave.
+  const shellTakes=[null,
+    {first:38,step:1,centers:[[5,-3],[6,-2],[6,-2],[5,-4],[4,-5],[3,-6],[3,-6],[4,-5],[5,-4]]},
+    {first:297,step:1,centers:[[5,-5],[9,-9],[14,-12],[9,-10],[0,-7],[2,-7],[6,-7]]},
+    {first:71,step:-1,centers:[[2,-15],[3,-14],[4,-15],[6,-14],[5,-14],[4,-15],[3,-16]]}
+  ];
   const pupScale=.72;
   function draw(sample,angle=0,dx=0,dy=0){
     const [id,flip,px,py]=sample;
     const [cx,cy,w,h,img]=poses[id];
     if(!img.naturalWidth)return false;
+    if(sample[4]!=null&&shellDay===day){
+      interpolate(sample,0,px,py,sample[4]);
+      return true;
+    }
     paint.clearRect(0,0,854,480);
     paint.save();
     paint.translate(px+dx,py+dy);
     paint.rotate(angle);
     paint.scale(flip?-pupScale:pupScale,pupScale);
     paint.drawImage(img,-cx,-cy,w,h);
-    if(sample[4]!=null&&shellDay===day){
-      scallop(sample[4]);
-    }
     paint.restore();
     current={id,flip,px,py,angle,dx,dy};
     return true;
@@ -993,17 +964,160 @@ const refreshGarden=(function garden(){
     }
     x=tx;y=ty;
   }
-  function shellCut(part){
-    const [entry,start,end]=shellTakes[level];
-    if(part!==entry)append(part+'_'+entry);
-    const length=Math.abs(end-start),direction=Math.sign(end-start);
-    // Follow the same take back to its entry pose before the next queued cut.
+  // The sand pup keeps swimming through the gift. Use the same calm frames
+  // for both hands and the body so the fur stays registered through the lift.
+  function presentShell(index=0){
+    cruise();
+    queue.at(-1).push(index/12);
+    // Keep the drift running until the paws have lowered for the next tap.
+    phase.gift=index<12?index+1:0;
+  }
+  let fan,furStrip;
+  function shellTexture(){
+    const canvas=document.createElement('canvas');
+    canvas.width=88;canvas.height=68;
+    const ctx=canvas.getContext('2d');
+    ctx.translate(44,65);
+    // Overlap the flutes at the hinge. Shade each from its lip to the base.
+    for(let i=-4;i<=4;i++){
+      ctx.save();
+      ctx.rotate(i*.205);
+      const length=63-i*i*.76;
+      const shade=ctx.createLinearGradient(0,-length,0,0);
+      shade.addColorStop(0,'#fff5da');
+      shade.addColorStop(.18,'#ffd3af');
+      shade.addColorStop(.65,'#ef9279');
+      shade.addColorStop(1,'#983f42');
+      ctx.beginPath();
+      ctx.moveTo(-3,0);
+      ctx.quadraticCurveTo(-10,-length+9,-6,-length+3);
+      ctx.quadraticCurveTo(0,-length-3,6,-length+3);
+      ctx.quadraticCurveTo(10,-length+9,3,0);
+      ctx.closePath();
+      ctx.fillStyle=shade;ctx.fill();
+      const rib=ctx.createLinearGradient(-7,0,7,0);
+      rib.addColorStop(0,'#8e39355c');
+      rib.addColorStop(.45,'#fff7d962');
+      rib.addColorStop(1,'#a039372b');
+      ctx.fillStyle=rib;ctx.fill();
+      ctx.restore();
+    }
+    return ctx.getImageData(0,0,88,68).data;
+  }
+  function cradle(progress,flip){
+    const ramp=t=>ease(Math.max(0,Math.min(1,t)));
+    const lift=ramp(progress/.32)*ramp((1-progress)/.36);
+    if(!lift)return;
+    fan??=shellTexture();
+    const unit=pupScale*resolution,sign=flip?-1:1;
+    const out=output.data;
+    // Resample once from the unmodified strip below the chin.
+    // Keep the elbows attached and separate the wrists as the shell turns.
+    const open=ramp((progress-.06)/.24)*ramp((.92-progress)/.26);
+    const tilt=.07+.09*Math.sin(progress*2*Math.PI);
+    const hinge=79-19*lift+2*Math.sin(progress*4*Math.PI)*lift;
+    const height=.13+.87*open;
+    furStrip??=new Uint8ClampedArray(90*W*4);
+    furStrip.set(out.subarray((H/2-10)*W*4,(H/2+80)*W*4));
+    for(let row=-9;row<=62;row++){
+      const y=row/unit;
+      for(let col=-42;col<=62;col++){
+        const x=col/unit;
+        const arm=lift*ramp((y+17)/51)*ramp((x+66)/78)*ramp((110-x)/49);
+        if(!arm)continue;
+        const sx=sign*(col-5*unit*arm*Math.tanh((x-23)/18));
+        const sy=row+unit*arm*(24+3*ramp(x/50));
+        const i=((10+Math.floor(sy))*W+W/2+Math.floor(sx))*4;
+        const k=((H/2+row)*W+W/2+sign*col)*4;
+        const u=sx-Math.floor(sx),v=sy-Math.floor(sy);
+        for(let c=0;c<4;c++)out[k+c]=channel(furStrip,i+c,u,v);
+        // Restore edge contrast lost in the second bilinear pass.
+        const alpha=out[k+3]/255;
+        out[k+3]=255*(alpha+(ease(ease(alpha))-alpha)*ramp(arm*4));
+        // Project a rigid fan from edge-on to face-on behind the dark paws.
+        const dx=x-25,dy=y-hinge;
+        const a=44+dx+tilt*dy,b=65+(dy-tilt*dx)/height;
+        if(a<0||a>=87||b<0||b>=67)continue;
+        const j=((b|0)*88+(a|0))*4;
+        const fu=a-(a|0),fv=b-(b|0);
+        const throat=ramp((out[k+1]-38)/45)*ramp((44-b)/12);
+        const grip=ramp((23-.28*b-Math.abs(dx))/8)*ramp((60-b)/13);
+        const reveal=Math.max(throat,grip*open);
+        const opacity=channel(fan,j+3,fu,fv,88)/255*reveal;
+        for(let c=0;c<3;c++)out[k+c]+=(channel(fan,j+c,fu,fv,88)-out[k+c])*opacity;
+      }
+    }
+  }
+  
+  // Turn the shell out from between the wrists. Move the fur locally, keeping
+  // the original alpha mask so neither the fan nor a wrist can leave the pup.
+  function showShell(progress,flip){
+    const ramp=t=>ease(Math.max(0,Math.min(1,t)));
+    const lift=ramp(progress/.31)*ramp((1-progress)/.31);
+    if(!lift)return;
+    const {centers}=shellTakes[level];
+    const p=2*Math.min(progress,1-progress)*(centers.length-1);
+    const i=Math.min(p|0,centers.length-2),f=p-i;
+    const [x,y]=centers[i],[nx,ny]=centers[i+1];
+    const beat=Math.sin(2*Math.PI*progress);
+    const open=ramp((progress-.04)/.26)*ramp((.96-progress)/.26);
+    const cx=x+(nx-x)*f,cy=y+(ny-y)*f+lift*(level===3?9:level===2?4:-6);
+    const angle=level===1 ? .52-.16*beat : level===2 ? .28+.38*beat : .36-.32*lift;
+    const cos=Math.cos(angle),sin=Math.sin(angle);
+    const height=.12+open*(level===3 ? .50 : .56);
+    const sign=flip?-1:1,out=output.data;
+    fan??=shellTexture();
+    furStrip??=new Uint8ClampedArray(90*W*4);
+    furStrip.set(out.subarray((H/2-54)*W*4,(H/2+36)*W*4));
+    for(let row=-50;row<=30;row++)for(let col=-42;col<=54;col++){
+      const dx=col/resolution-cx,dy=row/resolution-cy;
+      const arm=lift*ramp(1-(dx/55)**2-(dy/47)**2);
+      if(!arm)continue;
+      const k=((H/2+row)*W+W/2+sign*col)*4;
+      if(out[k+3]<230)continue;
+      const side=Math.tanh((dx+.52*dy)/14);
+      const sx=sign*(col-resolution*arm*side*(level===3?14:10));
+      const sy=row+resolution*arm*(level===3?10:6);
+      const u=Math.floor(sx),v=Math.floor(sy);
+      const src=((54+v)*W+W/2+u)*4;
+      if(furStrip[src+3]>=245)
+        for(let c=0;c<3;c++)out[k+c]=channel(furStrip,src+c,sx-u,sy-v);
+      const a=44+(cos*dx+sin*dy)/.72;
+      const b=65+(cos*dy-sin*dx-14)/height;
+      if(a<0||a>=87||b<0||b>=67)continue;
+      const j=((b|0)*88+(a|0))*4,fu=a-(a|0),fv=b-(b|0);
+      // Keep the dark fingertips in front on either side of the opening.
+      const gap=ramp((30-.38*b-Math.abs(dx+.38*dy))/10)*ramp((63-b)/15);
+      const fur=ramp((out[k+1]-37)/47);
+      const mask=Math.max(gap,fur*ramp((34-b)/20)*ramp((34-Math.abs(dx))/10))*ramp(open*3);
+      const opacity=mask*channel(fan,j+3,fu,fv,88)/255;
+      for(let c=0;c<3;c++)out[k+c]+=(channel(fan,j+c,fu,fv,88)-out[k+c])*opacity;
+    }
+  }
+  function shellCut(){
+    const {first,step,centers}=shellTakes[level];
+    const length=centers.length-1;
+    // Use the matching belly lead-in. Endpoints belong to the gift only.
+    if(active!=='belly'){
+      if(active)append(active+'_idle');
+      if(level===2)queue.push([256,left,x,y]);
+      append('idle_belly');
+      queue.pop();
+    }else{
+      // A repeated belly reaction can end a few samples past the clasp.
+      const gap=first-anchor[0];
+      if(!gap)anchor[4]=0;
+      else if(Math.abs(gap)<=5){
+        for(let id=anchor[0]+Math.sign(gap);id!==first;id+=Math.sign(gap))
+          queue.push([id,left,x,y]);
+      }
+    }
     for(let j=0;j<=length*2;j++){
-      const id=start+direction*Math.min(j,length*2-j);
+      if(!j&&!queue.length&&anchor[4]===0)continue;
+      const id=first+step*Math.min(j,length*2-j);
       queue.push([id,left,x,y,j/(length*2)]);
     }
-    if(part!==entry)append(entry+'_'+part);
-    queue.shell=true;
+    active='belly';
   }
   // Some embedded WebPs have missing pixels inside the silhouette.
   // Use the intact front turn in both directions for those takes.
@@ -1143,6 +1257,20 @@ const refreshGarden=(function garden(){
   function nextCut(){
     const tap=waiting;
     waiting=null;
+    if(level===0&&phase?.gift&&shellDay===day){
+      waiting=tap;
+      presentShell(phase.gift);
+      return;
+    }
+    if(level===0&&tap?.shell&&shellDay===day){
+      if(active||previous){
+        if(active)append(active+'_idle');
+        else append(left?'settleLeft':'settleRight');
+        active=previous=null;
+        waiting=tap;
+      }else presentShell();
+      return;
+    }
     const exit=tap&&phase?[phase.i-1,left]:null;
     if(exit){
       // Keep the direction visible at the moment of the tap.
@@ -1152,13 +1280,19 @@ const refreshGarden=(function garden(){
     }
     const prior=previous;previous=null;
     const horizontal=tap&&!tap.part&&Math.abs(tap.v-y)<=Math.abs(tap.u-x);
-    if(prior==='swim'&&!horizontal)append(left?'settleLeft':'settleRight');
+    if(prior==='swim'&&!horizontal){
+      if(tap?.shell&&!left&&level===3){
+        for(const id of [133,132,131,130,129,128,150,151,152,153,154,155,156])
+          queue.push([id,left,x,y]);
+      }else append(left?'settleLeft':'settleRight');
+    }
     if(prior==='turn'&&!horizontal)append(left?'settleLeft':'rest');
-    if(tap?.part){
+    if(tap?.shell&&shellDay===day){
+      shellCut();
+    }else if(tap?.part){
       const part=tap.part;
       append((active||'idle')+'_'+part);
       active=part;
-      if(tap.shell&&shellDay===day)shellCut(part);
     }else if(active){
       append(active+'_idle');
       active=null;
@@ -1192,7 +1326,23 @@ const refreshGarden=(function garden(){
     // Adjacent clips can share an endpoint (e.g. 144 at a reversal).
     while(!queue.length){
       queue=[];
+      const recovering=level>0&&anchor?.[4]===1&&!waiting?.part;
+      const joining=waiting?.shell||anchor?.[4]!=null||anchor?.recover;
       nextCut();
+      if(joining){
+        // Keep one contour through the approach and recovery. Drop shared
+        // endpoints so changing clips doesn't insert a still frame.
+        queue.joining=true;
+        // The move/idle cut is scheduled separately after belly_idle.
+        if(recovering){
+          if(level===2)queue.push([256,left,x,y]);
+          queue.at(-1).recover=true;
+        }
+        for(let i=queue.length-1;i>=0;i--){
+          const from=i?queue[i-1]:anchor,to=queue[i];
+          if(from&&from.slice(0,4).every((v,j)=>v===to[j])&&to[4]==null)queue.splice(i,1);
+        }
+      }
       if(anchor&&turnIds.has(anchor[0])&&anchor.length===4&&queue[0]?.length===4&&
          anchor.every((v,i)=>v===queue[0][i]))queue.shift();
     }
@@ -1216,6 +1366,7 @@ const refreshGarden=(function garden(){
     // Allow extra samples through the dive entry.
     const gap=Math.abs(next[0]-anchor[0]);
     if(level===2&&gap===13&&Math.max(next[0],anchor[0])===269)return 360;
+    if(queue.joining&&gap>10&&!turning)return Math.max(285,1000*distance/210);
     if(level===0&&turning){
       const id=Math.max(anchor[0],next[0]);
       const duration=id>239?235:id===239?140:id>=227?190:id>=222?255:155;
@@ -1399,8 +1550,8 @@ const refreshGarden=(function garden(){
     }
     return fields.get(key);
   }
-  function channel(data,i,u,v){
-    const j=i+4*W;
+  function channel(data,i,u,v,width=W){
+    const j=i+4*width;
     return (data[i]*(1-u)+data[i+4]*u)*(1-v)+(data[j]*(1-u)+data[j+4]*u)*v;
   }
   const offsetsX=new Float32Array(cols*rows),offsetsY=new Float32Array(cols*rows);
@@ -1444,7 +1595,7 @@ const refreshGarden=(function garden(){
       offsetsY[i]=vy+(offsetsY[i]-vy)*weight;
     }
   }
-  function interpolate(next,t,px,py){
+  function interpolate(next,t,px,py,gift){
     const a=pixels(anchor),b=pixels(next),{dx:flowX,dy:flowY,tiles}=motionField(a,b);
     const src=a.data,dst=b.data,out=output.data;
     // Move texture throughout the interval. Limit the handoff of detail
@@ -1474,8 +1625,9 @@ const refreshGarden=(function garden(){
     }
     // Include the glide between the two pivots, even on non-pivot frames.
     translateFace(next,t);
-    const singleEdge=level===1||(level===0&&turning);
-    if(level===0&&turning){
+    const singleEdge=level===1||(level===0&&turning)||
+      (queue.joining||gift!=null)&&(level!==0||gift==null);
+    if(singleEdge){
       a.contour??=contour(src);
       b.contour??=contour(dst);
     }
@@ -1531,6 +1683,10 @@ const refreshGarden=(function garden(){
         }
       }
     }
+    if(gift!=null){
+      if(level===0)cradle(gift,anchor[1]);
+      else showShell(gift,anchor[1]);
+    }
     scratch.putImageData(output,0,0);
     paint.clearRect(0,0,854,480);
     // Preserve the source area and centroid through the warp. Keep travel
@@ -1584,7 +1740,7 @@ const refreshGarden=(function garden(){
         next=queue[0];
         turning=pivot(anchor,next);
         duration=frameDuration(turning,next);
-        if(!poses[next[0]][4].naturalWidth)draw([anchor[0],anchor[1],current.px,current.py]);
+        if(!poses[next[0]][4].naturalWidth&&anchor[4]==null)draw([anchor[0],anchor[1],current.px,current.py]);
       }
       const t=Math.min(1,elapsed/duration);
       if(poses[next[0]][4].naturalWidth){
@@ -1593,14 +1749,7 @@ const refreshGarden=(function garden(){
         const px=current.px+(mix(anchor[2],next[2])-current.px)*follow;
         const py=current.py+(mix(anchor[3],next[3])-current.py)*follow;
         const shell=anchor[4]!=null&&next[4]!=null?mix(anchor[4],next[4]):undefined;
-        interpolate(next,t,px,py);
-        if(shell!=null&&shellDay===day){
-          paint.save();
-          paint.translate(px,py);
-          paint.scale(anchor[1]?-pupScale:pupScale,pupScale);
-          scallop(shell);
-          paint.restore();
-        }
+        interpolate(next,t,px,py,shellDay===day?shell:undefined);
       }else last=now;
     }
     frame=requestAnimationFrame(tick);
@@ -1626,14 +1775,6 @@ const refreshGarden=(function garden(){
       const choice=gift?Math.floor(Math.random()*3):-1;
       if(gift){
         shellDay=day;
-        // A new message replaces any visible shell immediately.
-        if(choice!==0&&(queue.shell||motion.matches)){
-          if(current)draw([current.id,current.flip,current.px,current.py],current.angle,current.dx,current.dy);
-          // Finish the return without replaying a shell behind the words.
-          if(anchor)anchor=anchor.slice(0,4);
-          queue=queue.filter(sample=>sample[4]==null);
-          if(motion.matches)draw([clips.idle[0][0],left,x,y]);
-        }
         tap.shell=choice===0;
       }
       if(!tap.shell){
@@ -1646,12 +1787,19 @@ const refreshGarden=(function garden(){
     if(motion.matches){
       queue=[];
       active=previous=null;
+      if(tap.shell){
+        waiting=null;
+        const take=shellTakes[level];
+        anchor=[take?take.first+take.step*(take.centers.length-1):route[0][0],left,x,y,.5];
+        draw(anchor);
+        return;
+      }
       nextCut();
       if(previous==='turn'){
         queue=[];
         nextCut();
       }
-      anchor=tap.shell?queue.find(sample=>sample[4]===.5):queue.at(-1);
+      anchor=queue.at(-1);
       draw(anchor);
       queue=[];
       active=previous=waiting=null;
