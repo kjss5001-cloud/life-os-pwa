@@ -24,7 +24,7 @@ h2{font-size:20px;margin:4px 0 12px}
 .dots{display:flex;gap:6px;margin:8px 0 12px}
 .summary-scroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 .summary-scroll::-webkit-scrollbar{display:none}
-.summary-card{flex:0 0 100%;height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
+.summary-card{flex:0 0 100%;height:170px;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
 .dots span{width:18px;height:4px;border-radius:2px;background:#48484a}
 .dots span.on{background:#fff}
 .btn{display:block;width:100%;background:#0a84ff;color:#fff;border:0;border-radius:14px;padding:13px;font-size:15px;margin-top:10px}
@@ -34,10 +34,10 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 .hidden{display:none}
 .back{background:none;border:0;color:#0a84ff;font-size:15px;padding:0;margin-bottom:8px}
 .note{font-size:12px;color:#aeaeb2;line-height:1.5;margin-top:10px}
-.tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:50;background:rgba(44,44,46,.92);backdrop-filter:blur(16px);display:flex;padding:8px 6px;border:1px solid #48484a;border-radius:26px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1c1c1e;display:flex;padding:8px 6px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #333}
 .tabs button{flex:1;background:none;border:0;color:#aeaeb2;font-size:11px;padding:6px 0}
 .tabs button b{display:block;font-size:19px;margin-bottom:2px;font-weight:400}
-.tabs button.on{color:#fff;background:#48484a;border-radius:18px}
+.tabs button.on{color:#fff}
 .row{display:flex;justify-content:space-between;font-size:13px;padding:9px 0;border-bottom:1px solid #38383a}
 .row:last-child{border-bottom:0}
 .row span{color:#aeaeb2}
@@ -47,7 +47,7 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 <div id="view-home">
 <div class="sub">개인 생활 관리</div>
 <h1>현준의 Life OS</h1>
-<div class="card" id="mood" style="margin-top:10px;height:150px;overflow:hidden;cursor:pointer" onclick="toggleWeather()">
+<div class="card" id="mood" style="margin-top:10px;height:110px;overflow:hidden;cursor:pointer" onclick="toggleWeather()">
   <div class="who"><span id="mood-head">오늘의 무드</span><span id="mood-time"></span></div>
   <div class="body" id="mood-body">날씨 불러오는 중…</div>
 </div>
@@ -58,7 +58,7 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
   <a class="tile" href="https://github.com/kjss5001-cloud/Project-Folktale/blob/reports/reports/Folktale-01-Latest.pdf">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
   <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
-<div id="garden" style="margin:18px -14px 0;position:relative;height:170px;overflow:hidden">
+<div id="garden" style="margin:18px -14px 0;position:relative;height:150px;overflow:hidden">
   <canvas id="garden-canvas" style="width:100%;height:100%;display:block"></canvas>
   <div id="pet-state" style="position:absolute;top:8px;right:14px;font-size:12px;color:#33513a"></div>
   <div id="pet-msg" style="position:absolute;top:30px;left:0;right:0;text-align:center;font-size:13px;color:#33513a"></div>
@@ -277,7 +277,10 @@ fetch('data.json').then(r=>r.json()).then(d=>{
     hop=Math.max(0,hop-.06);
     const bounce=lively?Math.abs(Math.sin(t/260))*10:Math.abs(Math.sin(t/700))*3;
     const bx=petX*W,by=H*.9-bounce-hop*46;
-    ctx.fillStyle=lively?'#ffffff':'#ced4da';
+    ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(bx,H*.93,34,7,0,0,7);ctx.fill();
+    const fur=ctx.createLinearGradient(bx,by-30,bx,by+26);
+    fur.addColorStop(0,lively?'#ffffff':'#dee2e6');fur.addColorStop(1,lively?'#e9ecef':'#adb5bd');
+    ctx.fillStyle=fur;
     ctx.beginPath();ctx.ellipse(bx,by,30,24,0,0,7);ctx.fill(); // 몸
     ctx.beginPath();ctx.arc(bx+24,by-16,17,0,7);ctx.fill(); // 머리
     ctx.beginPath();ctx.ellipse(bx+18,by-44,6,17,-.25,0,7);ctx.fill(); // 귀
@@ -285,10 +288,13 @@ fetch('data.json').then(r=>r.json()).then(d=>{
     ctx.fillStyle='#fcc2d7';
     ctx.beginPath();ctx.ellipse(bx+18,by-44,3,11,-.25,0,7);ctx.fill();
     ctx.beginPath();ctx.ellipse(bx+30,by-44,3,11,.25,0,7);ctx.fill();
-    ctx.fillStyle='#343a40';ctx.beginPath();ctx.arc(bx+30,by-18,3,0,7);ctx.fill(); // 눈
+    ctx.fillStyle='#343a40';
+    if(Math.floor(t/2800)%7===0){ctx.fillRect(bx+26,by-19,8,2);} // 깜빡임
+    else{ctx.beginPath();ctx.arc(bx+30,by-18,3.2,0,7);ctx.fill();}
+    ctx.fillStyle='rgba(255,143,171,.55)';ctx.beginPath();ctx.ellipse(bx+22,by-8,6,4,0,0,7);ctx.fill(); // 볼터치
     ctx.fillStyle='#ff8fab';ctx.beginPath();ctx.arc(bx+40,by-12,3.4,0,7);ctx.fill(); // 코
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx-30,by-4,9,0,7);ctx.fill(); // 꼬리
-    if(curTab==='home')requestAnimationFrame(draw);else setTimeout(()=>requestAnimationFrame(draw),800);
+    if(curTab==='home')requestAnimationFrame(draw);else setTimeout(()=>{if(curTab==='home')requestAnimationFrame(draw);else setTimeout(arguments.callee,0)},800);
   }
   requestAnimationFrame(draw);
   cv.onclick=()=>{
