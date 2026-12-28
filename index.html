@@ -62,6 +62,7 @@ h2{font-size:19px;margin:22px 0 12px}
   #sea{--sides:linear-gradient(90deg,transparent,#000 10% 90%,transparent);-webkit-mask-image:var(--sides);mask-image:var(--sides)}
 }
 #reef,#otter{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#waiting-pup{position:absolute;inset:0;text-align:center;align-content:center;font-size:64px}
 #otter{width:59.95316%;height:80%;will-change:transform;filter:brightness(1.07) drop-shadow(0 7px 8px #04152755)}
 #reef{filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
 #water:after{content:'';position:absolute;inset:auto 0 0;height:var(--growth);background:linear-gradient(90deg,#03e698,transparent 23% 77%,#03e698);mask-image:linear-gradient(transparent,black 65%);opacity:var(--glow,0);mix-blend-mode:screen;transition:height 1.3s,opacity 1s}
@@ -145,9 +146,6 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .interlude footer button:last-child{background:var(--accent);color:#102035}
 .interlude footer svg{width:16px;margin-right:5px}
 .interlude [aria-pressed=true] svg{fill:currentColor}
-.tracks{display:flex;gap:5px;margin:12px 0}
-.tracks i{flex:1;height:5px;border-radius:4px;background:#ffffff17;transition:background .25s}
-.tracks .filled{background:var(--accent)}
 .runs{margin-bottom:8px;padding:0 14px}
 .period{cursor:pointer;min-height:49px;gap:6px}
 .period::-webkit-details-marker{display:none}
@@ -197,7 +195,17 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .filters button,.linkBtn{border:1px solid var(--line);border-radius:14px;background:#ffffff06;color:var(--muted);padding:9px 12px;font-size:13px;min-height:40px}
 .filters [aria-pressed=true],.linkBtn[aria-pressed=true]{color:var(--mint);background:#63f6d315;border-color:#63f6d344}
 .linkBtn{color:var(--mint);margin-top:10px}
-.interlude.life{--accent:#aecaff;margin-top:0}
+.interlude.life{--accent:var(--mint);margin-top:0;background:linear-gradient(145deg,#15364a,#102036 72%)}
+.life .filters{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0}
+.life .filters button{padding:4px;min-height:44px}
+.life .jump{font-size:15px;font-weight:650}
+.life small{display:block;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+.life textarea{margin:8px 0 12px}
+.life .week{display:flex;justify-content:space-between;margin-top:10px;text-align:center;color:var(--muted);font-size:12px}
+.week b{display:block;border-radius:50%;width:28px;line-height:28px;background:#ffffff0a;margin:5px auto}
+.week .checked{background:#62e8c72b;color:var(--mint)}
+.week span:last-child b{outline:1px solid var(--mint)}
+.life .catch{color:#ffe1a0;margin:12px 0;font-size:13px}
 .interlude .route{display:flex;justify-content:space-between;align-items:center;gap:6px;border:none;border-top:1px solid var(--line);margin-top:12px;background:none;color:var(--accent);width:100%;padding:12px 0 0;font-size:13px;text-align:left}
 .route:after{content:'›'}
 #dcontent .body{font-size:14px;line-height:1.6}
@@ -211,7 +219,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   <button id="mood" aria-live="polite" disabled>날씨 불러오는 중…</button>
 </header>
 <button id="garden" aria-label="해달과 놀기 · 물결 만들기" aria-describedby="pet-state">
-  <span id="sea" aria-hidden="true"><span id="water"><canvas id="reef" width="854" height="480"></canvas></span><canvas id="otter" width="512" height="384"></canvas><canvas id="ripples" width="854" height="480"></canvas></span>
+  <span id="sea" aria-hidden="true"><span id="water"><canvas id="reef" width="854" height="480"></canvas></span><span id="waiting-pup">🦦</span><canvas id="otter" width="512" height="384"></canvas><canvas id="ripples" width="854" height="480"></canvas></span>
   <span id="pet-state">바다 정원</span><span id="hint">해달을 눌러 보세요</span>
   <span id="pet-msg" role="status" hidden></span>
 </button>
@@ -292,7 +300,7 @@ const sections={
 const destinationTab={date:'date',travel:'travel',outfit:'fashion',saved:'posts',mail:'mail',sites:'withdraw'};
 const spaceFor=id=>TILES[id==='schedule'?0:1].href;
 const categoryHref=(id,key)=>spaceFor(id)+'?tab='+destinationTab[key];
-function renderDetail(id,c){
+function renderDetail(id,c,filter){
   const info=DATA[id],schedule=id==='schedule';
   const status=info?info.when:(DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…');
   const header=`<div class="who"><span>${escapeText(status)}</span><a class="spaceLink" href="${spaceFor(id)}">공간 열기 ›</a></div>`;
@@ -325,7 +333,7 @@ function renderDetail(id,c){
     report();
   }
   for(const button of buttons)button.onclick=()=>selectNote(button);
-  selectNote(buttons[0]);
+  selectNote([...buttons].find(b=>b.dataset.note===filter)||buttons[0]);
   if(schedule)panel.querySelector('#wardrobe').onclick=()=>{
     savePanel('life-os.habits',{...habitState(),index:3});
     goTab('life');
@@ -406,25 +414,46 @@ function automationItems(){
   });
 }
 const habits=[
-  ['돈','오늘 쓴 돈 중 한 건만 확인하기'],
-  ['건강','가볍게 걷고 걸음 수 확인하기'],
-  ['일','눈에 띄는 공고 하나 추려 두기'],
-  ['옷장','코스에 어울리는 옷 한 벌 고르기']
+  ['돈','money','다음 결제일이나 확인할 지출','오늘 지출 한 건 확인하기','이번 달 남은 예산 확인하기','다음 정기 결제일 확인하기'],
+  ['건강','health','다음 운동 시간이나 메뉴','5분 걷고 걸음 수 확인하기','다음 운동 시간 정하기','다음 끼니 메뉴 정하기'],
+  ['일','job','회사명이나 지원 마감일','지원할 QA 공고 하나 고르기','관심 공고 마감일 확인하기','지원 결과 한 곳 확인하기'],
+  ['옷장','shirt','날씨에 맞춰 챙길 옷','다음 약속에 입을 옷 고르기','내일 입을 겉옷 꺼내 두기','코디에 맞는 신발 고르기']
 ];
 function habitState(){
   const saved=readPanel('life-os.habits');
-  return saved?.day===seoulDay()&&habits[saved.index]&&Array.isArray(saved.done)?saved:{day:seoulDay(),index:dayNumber()%habits.length,done:[]};
+  if(saved?.day===seoulDay()&&habits[saved.index]&&Array.isArray(saved.done))return saved;
+  const history=saved?.history||{};
+  if(saved?.day&&Array.isArray(saved.done))history[saved.day]=saved.done;
+  const recent=Object.fromEntries(Object.entries(history).filter(([date])=>Date.parse(date)>=(dayNumber()-6)*86400000));
+  return {day:seoulDay(),index:dayNumber()%habits.length,done:[],history:recent};
 }
 function mountLife(box){
   const state=habitState(),i=state.index,done=state.done.includes(i);
-
-  box.innerHTML=`<header><h3>생활 체크</h3><span>오늘 ${state.done.length} / 4</span></header>
-    <div class="tracks">${habits.map((_,j)=>`<i class="${state.done.includes(j)?'filled':''}"></i>`).join('')}</div>
-    <div class="filters">${habits.map(([name],j)=>`<button data-habit="${j}" aria-pressed="${i===j}">${name}${state.done.includes(j)?' ✓':''}</button>`).join('')}</div>
-    <a class="jump" href="${DATA.life?.[i]?.href||TILES[i+2].href}">${icon(['money','health','job','shirt'][i])}${habits[i][1]}</a>
-    <footer><button>다른 일 보기</button><button aria-pressed="${done}">${done?'완료 취소':'해냈어요 ✓'}</button></footer>
-    <button class="route" onclick="goTab('schedule')">일정에서 코디 확인</button>
-    <a class="jump" href="${DATA.life?.[3]?.href||TILES[5].href}">${icon('shirt')}옷장에서 조합해 보기</a>`;
+  const [name,symbol,prompt,...tasks]=habits[i],count=state.done.length;
+  const info=DATA.life?.find(row=>row.href===TILES[i+2].href)||DATA.life?.[i];
+  const noteKey=i===3?'life-os.note.outfit':'life-os.lifeNote.'+symbol;
+  const week=Array.from({length:7},(_,j)=>{
+    const date=new Date((dayNumber()-6+j)*86400000),key=date.toISOString().slice(0,10);
+    const checked=(j===6?state.done:state.history?.[key])?.includes(i);
+    return {checked,label:j===6?'오늘':'일월화수목금토'[date.getUTCDay()],key};
+  });
+  const reward=['첫 조개를 찾아봐요','해달이 조개 하나를 품었어요','양손에 조개가 하나씩!','한 개만 더 모으면 돼요','오늘의 조개를 다 모았어요!'][count];
+  box.innerHTML=`<header><h3>오늘의 생활 체크</h3><span>🐚 ${count} / 4</span></header>
+    <div class="filters">${habits.map(([label],j)=>`<button data-habit="${j}" aria-pressed="${i===j}">${label}${state.done.includes(j)?' ✓':''}</button>`).join('')}</div>
+    <small>${escapeText(homeHeadline(symbol,info)||name)}${info?.when?' · '+escapeText(info.when):''}</small>
+    <a class="jump" href="${info?.href||TILES[i+2].href}">${icon(symbol)}${tasks[(dayNumber()+i)%tasks.length]}</a>
+    <small data-save></small>
+    <textarea rows="2" aria-label="${name} 메모" maxlength="500" placeholder="${prompt}"></textarea>
+    <footer><button>${count-(done?1:0)===3?'다른 항목':'다음 할 일'}</button><button aria-pressed="${done}">${done?'완료 취소':'해냈어요 ✓'}</button></footer>
+    <div class="catch" role="status">🦦 ${reward}</div>
+    <small>최근 7일 · ${name} ${week.filter(d=>d.checked).length}일 완료</small>
+    <div class="week">${week.map(d=>`<span aria-label="${d.key} ${d.checked?'완료':'기록 없음'}">${d.label}<b class="${d.checked?'checked':''}">${d.checked?'🐚':'·'}</b></span>`).join('')}</div>
+    ${i===3?`<button class="route" onclick="goTab('schedule','outfit')">일정에서 코디 보기 › ${escapeText(firstLine(DATA.schedule?.date))}</button>`:''}`;
+  const note=box.querySelector('textarea'),notice=box.querySelector('[data-save]');
+  const report=()=>notice.textContent=(i===3?'일정과 공유하는 코디 메모':'메모')+' · '+(localFallback.has(noteKey)?'이 창에서만 유지':'이 기기에 자동 저장');
+  note.value=readPanel(noteKey)||'';
+  note.oninput=()=>{savePanel(noteKey,note.value);report()};
+  report();
   const [draw,check]=box.querySelectorAll('footer button');
   function update(){
     if(state.day===seoulDay())savePanel('life-os.habits',state);
@@ -550,7 +579,7 @@ function goTab(id,filter=''){
 
   title.innerHTML=icon(id)+TABS.find(tab=>tab.id===id).name;
   if(sections[id]){
-    renderDetail(id,c);
+    renderDetail(id,c,filter);
   }else if(id==='life'){
     c.innerHTML='<section class="card interlude life"></section>'+((DATA.life||[]).map((t,i)=>
       `<a class="tile" style="margin-bottom:10px" href="${t.href}">${icon(['money','health','job','shirt'][i]||'life')}${plainName(t.name)}<small>${t.when}</small><span class="st">${t.body}</span></a>`).join('')||`<div class="card">${DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…'}</div>`)
@@ -703,6 +732,7 @@ const refreshGarden=(function garden(){
   const today=seoulDay;
   const otter=$('otter'), paint=otter.getContext('2d'), water=$('reef').getContext('2d');
   const reefs=[],pups=[],life=new Image();
+  let pupLevel=0;
   // Plant index, root x and height, from the marine sheet.
   const gardens=[
     [[0,82,121],[0,785,96]],
@@ -833,6 +863,7 @@ const refreshGarden=(function garden(){
   function ocean(t){
     // Offset adjacent scanlines together, keeping the roots of the kelp anchored.
     const c=water, reef=reefs[level];
+    if(!reef?.naturalWidth){c.clearRect(0,0,854,480);return}
     const driftAt=y=>(1-y/480)*(6*sin(y*.014+t*.92)+3*sin(y*.031-t*1.34))+1.2*sin(t+y*.04);
     for(let y=0;y<480;y+=2){
       c.drawImage(reef,9+driftAt(y),y,836,2,0,y,854,2);
@@ -879,7 +910,7 @@ const refreshGarden=(function garden(){
       c.arc(x+12*sin(y+t*.7),(y-t*(6+14*z)%480+480)%480,.65+z*1.8,0,2*PI);c.fill();
     }
     c.restore();
-    habitat(c,t);
+    if(life.naturalWidth)habitat(c,t);
   }
   // Rows in each sheet: rest/up/down, left/right/kick, head/belly/turn.
   // Normalized visible area per cell, then a small growth factor per stage.
@@ -924,7 +955,7 @@ const refreshGarden=(function garden(){
     let best=0;
     function pose(n,weight,angle){
       if(weight<=0)return;
-      const scale=sizes[level][n]*[.89,.96,1,1.05][level];
+      const scale=sizes[pupLevel][n]*[.89,.96,1,1.05][level];
       if(weight>best){current={x,y,n,angle,scale};best=weight}
       paint.save();
       paint.globalCompositeOperation='lighter';
@@ -932,7 +963,7 @@ const refreshGarden=(function garden(){
       paint.translate(256,192);
       paint.rotate(angle);
       paint.scale(scale,scale);
-      paint.drawImage(pups[level],n%3*416,Math.floor(n/3)*416,416,416,-208,-208,416,416);
+      paint.drawImage(pups[pupLevel],n%3*416,Math.floor(n/3)*416,416,416,-208,-208,416,416);
       paint.restore();
     }
     function sequence(order,f,weight,angle){
@@ -984,19 +1015,32 @@ const refreshGarden=(function garden(){
     if(motion.matches){ocean(clock);render();return}
     frame=requestAnimationFrame(tick);
   }
-  async function prepare(){
-    const assets=[life];
-    life.src='marine.webp';
-    for(let i=0;i<levels.length;i++){
-      reefs[i]=new Image();pups[i]=new Image();
-      reefs[i].src='sea-'+(i+1)+'.webp';
-      pups[i].src='pup-'+(i+1)+'.webp';
-      assets.push(reefs[i],pups[i]);
-    }
-    await Promise.all(assets.map(img=>img.decode()));
-    ready=true;ocean(clock);render();playback();
+  // Each layer can arrive independently, including after a level change.
+  function showPup(){
+    const available=pups[level]?.naturalWidth?level:pups.findIndex(img=>img?.naturalWidth);
+    if(available<0)return;
+    pupLevel=available;
+    ready=true;
+    render();
+    $('waiting-pup').hidden=true;
+    playback();
   }
-  prepare().catch(err=>console.error('정원 이미지 로드 실패',err));
+  function prepare(){
+    if(!pups[level]){
+      const img=pups[level]=new Image();
+      img.onload=showPup;
+      img.src='pup-'+(level+1)+'.webp';
+    }
+    if(!reefs[level]){
+      const img=reefs[level]=new Image();
+      img.onload=()=>ocean(clock);
+      img.src='sea-'+(level+1)+'.webp';
+    }
+    showPup();
+    ocean(clock);
+  }
+  life.onload=()=>ocean(clock);
+  life.src='marine.webp';
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(garden);
   motion.addEventListener('change',playback);
   function refresh(){
@@ -1014,8 +1058,8 @@ const refreshGarden=(function garden(){
       press=null;
       phase=0;hello=-10;greeting=0;origin=null;push=null;clearTimeout(timer);
       msg.hidden=true;clearRipples();
-      if(ready){ocean(clock);render()}
     }
+    if(old!==level||!pups[level])prepare();
   }
   // Head and hind paw centers in the cropped 416px cells, relative to center.
   const axes=[[0,-102,0,111],[14,-112,-20,92],[-103,118,92,-85],
@@ -1030,7 +1074,7 @@ const refreshGarden=(function garden(){
     const {n,angle,scale}=current;
     const x=(dx*cos(angle)+dy*sin(angle))/scale,y=(dy*cos(angle)-dx*sin(angle))/scale;
     let [hx,hy,fx,fy]=axes[n];
-    if((level===0&&n===8)||(level===2&&n===5)){hx=-hx;fx=-fx}
+    if((pupLevel===0&&n===8)||(pupLevel===2&&n===5)){hx=-hx;fx=-fx}
     const u=fx-hx,v=fy-hy,len=Math.hypot(u,v);
     const along=((x-hx)*u+(y-hy)*v)/len;
     if(along<len*.34)return 'head';
