@@ -222,14 +222,14 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 #dcontent .body{font-size:14px;line-height:1.6}
 #dcontent .body strong{display:block;color:#eef7ff;margin:8px 0}
 .project-cards{display:grid;grid-auto-rows:1fr}
-.project-card{padding:7px 12px;margin-bottom:10px}
+.project-card{min-height:106.5px;padding:6px 12px;margin-bottom:10px}
 .request-form{padding-block:12px}
 .request-form label{margin-top:9px}
 .request-form select,.request-form textarea{margin-top:5px;padding-block:10px}
 #dcontent .project-card .who{font-size:14px;margin-bottom:0}
-#dcontent .project-card .body{font-size:13px;line-height:1.4;margin-top:2px;word-break:keep-all}
-#dcontent .project-card .body strong{display:inline-block;margin:0}
-.project-card .linkBtn{font-size:12px;padding:6px 10px;min-height:34px;margin-top:4px}
+#dcontent .project-card .body{font-size:13px;line-height:17px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dcontent .project-card .body strong{display:block;margin:0;overflow:hidden;text-overflow:ellipsis}
+.project-card .linkBtn{font-size:12px;line-height:18px;padding:4px 9px;min-height:28px;margin-top:4px;vertical-align:top}
 </style>
 </head>
 <body>
@@ -687,11 +687,15 @@ function goTab(id,filter=''){
   }else if(id==='auto'){
     renderRuns(c,filter);
   }else if(id==='req'){
-    const rows=(DATA.projects||[]).map((p,i)=>
-      `<div class="card project-card"><div class="who"><span>${icon('req')}${escapeText(plainName(p.name))}</span><span>${escapeText(p.owner)}</span></div>
-       <div class="body">${escapeText(p.stage)} <strong>→ ${escapeText(p.next)}</strong>${p.blocked&&p.blocked!=='없음'?'<br>'+escapeText(p.blocked):''}</div>
+    const rows=(DATA.projects||[]).map((p,i)=>{
+      const blocked=p.blocked&&p.blocked!=='없음'?p.blocked:'';
+      const detail=[p.stage,p.next,blocked].filter(Boolean).join(' · ');
+      const status=[p.stage?.split(' · ')[0],blocked.split(' · ').pop()].filter(Boolean).join(' · ');
+      return `<div class="card project-card"><div class="who"><span>${icon('req')}${escapeText(plainName(p.name))}</span><span>${escapeText(p.owner)}</span></div>
+       <div class="body" title="${escapeText(detail).replaceAll('"','&quot;')}">${escapeText(status)}<strong>→ ${escapeText(p.next?.split(' · ')[0])}</strong></div>
        <button class="linkBtn" data-request="${i}">지시 작성</button>
-       ${p.name.includes('게임')?'<a class="linkBtn" style="display:inline-block;text-decoration:none" href="https://chatgpt.com/c/6b2942a0-15b4-83e8-bef6-978b170e7f27">GPT 작업창 ›</a>':''}</div>`).join('');
+       ${p.name.includes('게임')?'<a class="linkBtn" style="display:inline-block;text-decoration:none" href="https://chatgpt.com/c/6b2942a0-15b4-83e8-bef6-978b170e7f27">GPT 작업창 ›</a>':''}</div>`;
+    }).join('');
     c.innerHTML=`<div class="project-cards">${rows}</div><div class="card request-form"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
       <label>내용</label><textarea id="reqtext" rows="3" placeholder="무엇을 해 드릴까요?"></textarea>
