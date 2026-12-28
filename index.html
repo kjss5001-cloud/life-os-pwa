@@ -313,7 +313,8 @@ fetch('data.json').then(r=>r.json()).then(d=>{
     const total=percent(items);
     const clean=percent(items.filter(t=>t.clean));
     const other=percent(items.filter(t=>!t.clean));
-    rates=['오늘은 조금 쉬어가도 괜찮아요','조금씩 채워가고 있어요','잘하고 있어요!','정말 잘했어요!'][Math.min(3,Math.floor((total||0)/25))];
+    const pool=[['오늘은 조금 쉬어가도 괜찮아요','천천히 가도 돼요','여기서 기다릴게요'],['조금씩 채워가고 있어요','좋은 흐름이에요','하나씩 해내고 있어요'],['잘하고 있어요!','오늘 멋져요!','정원이 푸릇해졌어요'],['정말 잘했어요!','완벽한 하루예요!','해달이 신났어요!','우리 정원 활짝 피었어요!']][Math.min(3,Math.floor((total||0)/25))];
+    rates=pool[Math.floor(Math.random()*pool.length)];
     $('count').textContent=items.filter(t=>t.done).length+' / '+items.length;
     level=Math.min(3,Math.floor(total/25));
     const stage=levels[level];
