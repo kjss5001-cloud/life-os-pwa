@@ -53,46 +53,22 @@ h2{font-size:19px;margin:22px 0 12px}
 #mood{font-size:12px;line-height:1.65;color:#d4e9fa;background:#ffffff09;border:1px solid var(--line);padding:7px 12px;border-radius:16px;text-align:right}
 #mood strong{font-size:14px;color:white}
 #mood{width:min(45%,170px);min-height:60px;white-space:nowrap}
-#garden{display:block;width:calc(100% + 32px);margin:10px -16px 0;aspect-ratio:1.48;isolation:isolate;position:relative;overflow:hidden;color:white;background:none;padding:0;border:0;touch-action:manipulation}
-#sea,#sea:after,#sea video{position:absolute;inset:0;width:100%;height:100%}
-#sea{top:27px;height:calc(100% - 27px);z-index:-1;overflow:hidden;mask-image:linear-gradient(transparent, #0006 19%,#000e 43%,black 83%,transparent);-webkit-mask-image:linear-gradient(transparent, #0006 19%,#000e 43%,black 83%,transparent)}
-#sea{background:radial-gradient(ellipse at 50% 90%,#1988a0,#0f425f 56%,#091b30)}
-#sea video{object-fit:cover;opacity:.34;filter:blur(4px) saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s;
-  mask-image:linear-gradient(90deg,black,transparent 25% 75%,black);-webkit-mask-image:linear-gradient(90deg,black,transparent 25% 75%,black)}
-#otter{position:absolute;left:0;top:0;width:41%;height:auto;stroke:none;overflow:visible;pointer-events:none;filter:drop-shadow(0 7px 6px #001c3859)}
-#kick{transform-origin:64px 105px;animation:paddle var(--beat) ease-in-out infinite alternate}
-#eyes{transform-origin:119px 60px;animation:blink 4.6s infinite}
-#wave{transform-origin:141px 103px;transform:rotate(74deg)}
-#face{transform-origin:119px 74px}
-.greet #wave{animation:hello 1.85s ease-in-out}
-.greet #face{animation:tilt 1.85s ease-in-out}
-@keyframes paddle{from{transform:rotate(-10deg)}to{transform:rotate(14deg)}}
-@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
-@keyframes hello{15%,42%,69%{transform:rotate(-33deg)}28%,55%,82%{transform:rotate(13deg)}}
-@keyframes tilt{20%,75%{transform:rotate(-9deg)}}
-#sea .kelp{transform-origin:bottom;animation:sway 4s ease-in-out infinite alternate}
-#sea .right{animation-delay:-2.7s}
-@keyframes sway{from{rotate:-5deg}to{rotate:6deg}}
-.greet #sea .kelp{animation:surge 1.9s ease-out}
-.greet #sea .right{animation-delay:-.16s}
-@keyframes surge{18%{rotate:19deg}42%{rotate:-15deg}65%{rotate:10deg}85%{rotate:-5deg}}
+#garden{display:block;width:calc(100% + 32px);margin:10px -16px 0;isolation:isolate;position:relative;overflow:hidden;color:white;background:none;padding:32px 0 42px;border:0;touch-action:manipulation}
+#sea{display:block;position:relative;aspect-ratio:854/480;overflow:hidden;background:#091321}
+#sea video{display:block;width:100%;height:100%;filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
+#sea:after{content:'';position:absolute;inset:auto 0 0;height:var(--growth);background:linear-gradient(90deg,#03e698,transparent 23% 77%,#03e698);mask-image:linear-gradient(transparent,black 65%);opacity:var(--glow,0);mix-blend-mode:screen;transition:height 1.3s,opacity 1s}
 .ripple{position:absolute;width:36%;aspect-ratio:2;border:1px solid #bbfffa;border-radius:50%;pointer-events:none;animation:ripple 1.35s ease-out both}
 @keyframes ripple{from{transform:translate(-50%,-50%) scale(.08)}to{transform:translate(-50%,-50%) scale(1.65);opacity:0}}
 @media(prefers-reduced-motion:reduce){
   #garden *{animation:none!important}
-  .greet #wave{transform:rotate(-24deg)}
 }
-#sea .kelp{position:absolute;bottom:0;width:18%;height:var(--growth,0%);transition:height 1.3s ease;fill:#55efbe66;stroke:#97ffda77;stroke-width:.6}
-.kelp.left{left:0}
-.kelp.right{right:0;transform:scaleX(-1)}
-#sea:after{content:'';background:linear-gradient(90deg,#03e698,transparent 23% 77%,#03e698);opacity:var(--glow,0);mix-blend-mode:screen;transition:opacity 1s}
 #pet-state,#hint{position:absolute;top:8px;font-size:12px;line-height:22px;text-shadow:0 1px 5px #07182b}
 #pet-state{left:17px;color:var(--mint);font-weight:650}
 #hint{right:17px;color:#c6daed}
-#pet-msg{position:absolute;top:0;left:50%;transform:translateX(-50%);color:#103047;background:#efffffed;box-shadow:0 5px 25px #00233e55;border-radius:18px;padding:9px 15px;font-size:13px;font-weight:650;white-space:nowrap}
-#pet-msg:after{content:'';position:absolute;bottom:-7px;left:45%;border:8px solid transparent;border-top-color:#efffffed;border-bottom:0}
-#pet-msg span{display:block;margin-top:4px;color:#165e70;font-weight:500}
-#garden.talk #hint,#garden.talk #pet-state{visibility:hidden}
+#pet-state,#hint,#pet-msg{z-index:1;pointer-events:none}
+#pet-msg{position:absolute;bottom:3px;left:0;width:100%;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 4px #000;animation:caption 4.8s both}
+#pet-msg span{display:block;font-weight:500;color:#bceeea;font-size:13px}
+@keyframes caption{0%,100%{opacity:0}5%,90%{opacity:1}}
 .bubble{position:absolute;pointer-events:none;border:1px solid #bcffffaa;border-radius:50%;box-shadow:inset 1px 2px 3px #fff7;animation:rise 1.6s ease-out forwards}
 @keyframes rise{to{transform:translate(var(--drift),-130px);opacity:0}}
 .card,.tile,.summary-card{border-radius:20px;background:linear-gradient(125deg,#192b40,#112032);border:1px solid var(--line);box-shadow:0 8px 22px #01081226;padding:16px}
@@ -113,7 +89,13 @@ input,textarea,select{background:#091421;border-color:#334960;font-size:16px}
 svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;width:21px;height:21px}
 #tiles svg{margin-right:8px;color:var(--mint)}
 @media(max-width:360px){h1{font-size:20px}#mood{padding:5px;font-size:11px}}
-@media(prefers-reduced-motion:reduce){#sea video,#sea:after,#sea .kelp{transition:none}}
+@media(prefers-reduced-motion:reduce){#sea video,#sea:after{transition:none}}
+body:has(#pdf-view[open]){overflow:hidden}
+#pdf-view{margin:0;padding:0;border:0;width:100%;max-width:none;height:100dvh;max-height:none;background:#091321;color:white}
+#pdf-view[open]{display:flex;flex-direction:column}
+#pdf-view header{flex:none;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));font-size:15px}
+#pdf-back{background:var(--mint);color:#062236;font-size:16px;font-weight:750;min-height:46px;padding:0 18px;border:0;border-radius:14px}
+#pdf-view iframe{flex:1;min-height:0;width:100%;border:0}
 </style>
 </head>
 <body>
@@ -125,48 +107,6 @@ svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-linecap:round;str
 
 <button id="garden" aria-label="해달에게 인사하고 응원 듣기" aria-describedby="pet-state">
   <span id="sea"><video id="sea-video" muted loop playsinline preload="auto" aria-hidden="true" src="garden2.mp4#t=0.001"></video></span>
-  <svg id="otter" viewBox="0 0 200 152" aria-hidden="true">
-    <defs>
-      <radialGradient id="fur" cx=".6" cy=".25" r=".78">
-        <stop stop-color="#bf8964"/><stop offset=".65" stop-color="#875643"/><stop offset="1" stop-color="#503337"/>
-      </radialGradient>
-      <linearGradient id="cream" x2="0" y2="1">
-        <stop stop-color="#fff2cf"/><stop offset="1" stop-color="#e2ad7d"/>
-      </linearGradient>
-    </defs>
-    <g id="kick" fill="#603d37">
-      <path d="M76 96Q46 95 14 73Q-2 68 10 89Q26 114 74 119Z"/>
-      <ellipse cx="38" cy="113" rx="12" ry="21" transform="rotate(-49 38 113)"/>
-      <ellipse cx="50" cy="126" rx="12" ry="21" transform="rotate(-40 50 126)"/>
-    </g>
-    <path fill="url(#fur)" d="M42 109C39 69 93 56 134 72S151 135 94 139Q48 143 42 109Z"/>
-    <path fill="url(#cream)" d="M58 116Q61 97 105 82L148 87C155 130 82 150 58 116"/>
-    <g id="wave" fill="#724736">
-      <path d="M132 95Q152 95 162 76Q168 64 179 73Q190 86 166 108Q145 125 132 109Z"/>
-      <circle cx="173" cy="78" r="14"/>
-      <g fill="#e5a98e"><ellipse cx="173" cy="81" rx="7" ry="5"/>
-        <circle cx="165" cy="74" r="2.4"/><circle cx="172" cy="70" r="2.4"/><circle cx="180" cy="73" r="2.4"/>
-      </g>
-    </g>
-    <g id="face">
-      <g fill="#784c3c" stroke="#ac7657" stroke-width="4">
-        <circle cx="79" cy="36" r="11"/><circle cx="158" cy="36" r="11"/>
-      </g>
-      <ellipse cx="119" cy="58" rx="49" ry="43" fill="url(#fur)"/>
-      <path fill="url(#cream)" d="M75 65Q76 39 100 43Q119 51 138 43Q161 39 164 65C168 111 71 111 75 65"/>
-      <g id="eyes" fill="#241b22">
-        <ellipse cx="96" cy="60" rx="5.4" ry="6.5"/><ellipse cx="142" cy="60" rx="5.4" ry="6.5"/>
-        <g fill="white"><circle cx="98" cy="58" r="2"/><circle cx="144" cy="58" r="2"/></g>
-      </g>
-      <g fill="#f49684" opacity=".65"><ellipse cx="89" cy="71" rx="8" ry="4"/><ellipse cx="149" cy="71" rx="8" ry="4"/></g>
-      <g fill="#fff5dc"><ellipse cx="110" cy="73" rx="14" ry="11"/><ellipse cx="128" cy="73" rx="14" ry="11"/></g>
-      <path fill="#392427" d="M111 65C111 60 127 60 127 65Q119 78 111 65"/>
-      <path stroke="#532f29" stroke-width="2" d="M119 70V75Q114 81 110 76M119 75Q124 81 128 76"/>
-      <path stroke="#ffedca" stroke-width="1.4" d="M100 74L65 69M100 78L67 83M138 74L173 69M138 78L171 83"/>
-    </g>
-    <path fill="url(#fur)" d="M78 91C56 86 68 120 98 124Q116 122 107 108Z"/>
-    <path stroke="#533633" stroke-width="2" d="M102 122L99 117M107 119L103 114"/>
-  </svg>
   <span id="pet-state">바다 정원</span><span id="hint">해달을 눌러 보세요</span>
   <span id="pet-msg" role="status" hidden></span>
 </button>
@@ -174,7 +114,7 @@ svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-linecap:round;str
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
 <div class="grid" id="tiles"></div>
 <div style="display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px">
-  <a class="tile" href="https://kjss5001-cloud.github.io/life-os-pwa/Folktale-01-Latest.pdf">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
+  <a id="report" class="tile" href="https://kjss5001-cloud.github.io/life-os-pwa/Folktale-01-Latest.pdf">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
   <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
 </div>
@@ -324,7 +264,7 @@ fetch('data.json').then(r=>r.json()).then(d=>{
       const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
       const card=document.getElementById('mood');
       const weather=`<strong>서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||'날씨'}</strong><br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°`;
-      const rain=`<strong>예상 강수량 ${dy.precipitation_sum[0]??'–'} mm</strong><br>강수 확률 최대 ${dy.precipitation_probability_max[0]??'–'}%`;
+      const rain=`<strong>오늘 예상 강수량 ${dy.precipitation_sum[0]??'–'} mm</strong><br>오늘 강수 확률 최대 ${dy.precipitation_probability_max[0]??'–'}%<br><small>오늘 하루 기준 · 눌러서 날씨 보기</small>`;
       let showRain=false;
       function render(){
         card.innerHTML=showRain?rain:weather;
@@ -340,44 +280,23 @@ const refreshGarden=(function garden(){
   const $=id=>document.getElementById(id);
   const garden=$('garden'), sea=$('sea'), video=$('sea-video'), msg=$('pet-msg');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  for(const side of ['left','right']){
-    const kelp=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    kelp.setAttribute('class','kelp '+side);
-    kelp.setAttribute('viewBox','0 0 60 160');
-    kelp.setAttribute('preserveAspectRatio','none');
-    kelp.innerHTML='<path fill="none" d="M12 160 Q44 108 23 65 Q18 50 26 22"/>'+
-      [24,22,25,30,32,28].map((x,i)=>
-        `<path transform="translate(${x} ${41+i*19}) scale(${i%2?1:-1} 1)" d="M0 0 Q-3 -19 22 -38 Q23 -11 0 0Z"/>`).join('');
-    sea.append(kelp);
-  }
   const levels=[
     {speed:.6,green:.78,light:1.02,glow:0,reply:'천천히 같이 시작해 볼까?'},
     {speed:.85,green:1,light:1.1,glow:.07,reply:'새 잎이 돋았어!'},
     {speed:1.1,green:1.22,light:1.17,glow:.15,reply:'신난다! 같이 헤엄치자!'},
     {speed:1.35,green:1.44,light:1.25,glow:.24,reply:'우리 정원이 활짝 피었어!'}
   ];
-  const otter=$('otter');
-  let level=0,visible=false,timer,greeting,day,frame,lastTime,phase=0,lastPraise;
+  let level=0,visible=false,timer,greeting,day,lastPraise;
   const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
-  function swim(time){
-    phase+=Math.min(64,time-lastTime)*.00062*levels[level].speed;
-    lastTime=time;
-    // Independent horizontal, vertical and bobbing cycles keep the route varied.
-    const x=68*Math.sin(phase);
-    const y=60+19*Math.sin(phase*1.61)+4*Math.sin(phase*4);
-    const tilt=7*Math.cos(phase*1.61)+3*Math.sin(phase*4);
-    otter.style.transform=`translate(calc(72% + ${x}%),${y}%) rotate(${tilt}deg)`;
-    frame=requestAnimationFrame(swim);
+  function updateSpeed(){
+    video.playbackRate=levels[level].speed+(greeting ? .65 : 0);
   }
   function playback(){
-    cancelAnimationFrame(frame);
     if(!visible||document.hidden||motion.matches){
       video.pause();
-      if(motion.matches)otter.style.transform='translate(72%,60%)';
       return;
     }
-    lastTime=performance.now();
-    frame=requestAnimationFrame(swim);
+    updateSpeed();
     video.play().catch(()=>{});
   }
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(garden);
@@ -392,7 +311,7 @@ const refreshGarden=(function garden(){
     const total=tasks.length?Math.round(100*completed.length/tasks.length):0;
     level=Math.min(3,Math.floor(total/25));
     const stage=levels[level];
-    otter.style.setProperty('--beat',(.85/stage.speed)+'s');
+    updateSpeed();
     sea.style.setProperty('--growth',[24,37,54,78][level]+'%');
     for(const key of ['green','light','glow'])sea.style.setProperty('--'+key,stage[key]);
     $('pet-state').textContent='바다 정원 · '+['잔잔한 바다','새 잎이 났어요','푸른 물결','활짝 핀 정원'][level];
@@ -401,24 +320,25 @@ const refreshGarden=(function garden(){
     const pool=[['오늘은 조금 쉬어가도 괜찮아요','천천히 가도 돼요','여기서 기다릴게요'],['조금씩 채워가고 있어요','좋은 흐름이에요','하나씩 해내고 있어요'],['잘하고 있어요!','오늘 멋져요!','정원이 푸릇해졌어요'],['정말 잘했어요!','완벽한 하루예요!','해달이 신났어요!','우리 정원 활짝 피었어요!']][level];
     const choices=pool.filter(line=>line!==lastPraise);
     lastPraise=choices[Math.floor(Math.random()*choices.length)];
+    msg.hidden=true;
+    void msg.offsetWidth;
     msg.hidden=false;
     msg.textContent=levels[level].reply;
     const line=document.createElement('span');
     line.textContent=lastPraise;
     msg.append(line);
-    garden.classList.add('talk');
     clearTimeout(timer);
-    timer=setTimeout(()=>{msg.hidden=true;garden.classList.remove('talk')},4800);
+    timer=setTimeout(()=>{msg.hidden=true},4800);
   }
   garden.onclick=e=>{
+    garden.querySelectorAll('.ripple,.bubble').forEach(effect=>effect.remove());
     refresh();
     message();
-    clearTimeout(greeting);
-    garden.classList.remove('greet');
-    void garden.offsetWidth;
-    garden.classList.add('greet');
-    greeting=setTimeout(()=>garden.classList.remove('greet'),1900);
     if(motion.matches)return;
+    clearTimeout(greeting);
+    greeting=setTimeout(()=>{greeting=null;updateSpeed()},1900);
+    updateSpeed();
+    video.play().catch(()=>{});
     const rect=garden.getBoundingClientRect();
     const x=e.detail?e.clientX-rect.left:rect.width/2;
     const y=e.detail?e.clientY-rect.top:rect.height*.62;
@@ -452,9 +372,25 @@ function doneMission(){
 goTab('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
-<div id="pdf-view" style="display:none;position:fixed;inset:0;background:#111;z-index:99">
-  <button onclick="document.getElementById('pdf-view').style.display='none'" style="position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:14px;z-index:2;background:#2c2c2e;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-size:14px">← 뒤로</button>
-  <iframe src="Folktale-01-Latest.pdf" style="width:100%;height:100%;border:0"></iframe>
-</div>
+<dialog id="pdf-view" aria-labelledby="pdf-title">
+  <header>
+    <button type="button" id="pdf-back" autofocus>← 뒤로가기</button>
+    <strong id="pdf-title">게임 개발 보고서</strong>
+  </header>
+  <iframe title="게임 개발 보고서 PDF"></iframe>
+</dialog>
+<script>
+const report=document.getElementById('report');
+const viewer=document.getElementById('pdf-view');
+const pdf=viewer.querySelector('iframe');
+report.addEventListener('click',e=>{
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();
+  viewer.showModal();
+  pdf.src=report.href;
+});
+document.getElementById('pdf-back').onclick=()=>viewer.close();
+viewer.onclose=()=>pdf.removeAttribute('src');
+</script>
 </body>
 </html>
