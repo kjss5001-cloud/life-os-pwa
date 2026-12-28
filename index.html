@@ -191,9 +191,10 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .filters button,.linkBtn{border:1px solid var(--line);border-radius:14px;background:#ffffff06;color:var(--muted);padding:9px 12px;font-size:13px;min-height:40px}
 .filters [aria-pressed=true],.linkBtn[aria-pressed=true]{color:var(--mint);background:#63f6d315;border-color:#63f6d344}
 .linkBtn{color:var(--mint);margin-top:10px}
-.interlude .nextRun{min-height:44px;cursor:pointer;touch-action:manipulation;scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom))}
-.interlude .nextRun>*{pointer-events:none}
-.life-links .detailLink{padding-block:29px}
+#dcontent>.nextRun{min-height:44px;margin-bottom:10px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+#dcontent>.nextRun>*{pointer-events:none}
+.life-links .detailLink{padding-block:16px}
+.life-links .st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .interlude.life{--accent:var(--mint);padding:12px;background:linear-gradient(145deg,#15364a,#102036 72%)}
 .life .shell-row{flex-wrap:wrap;margin:7px 0 0;padding-top:8px;border-top:1px solid var(--line)}
 @media(max-width:360px){
@@ -220,7 +221,11 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .route:after{content:'›'}
 #dcontent .body{font-size:14px;line-height:1.6}
 #dcontent .body strong{display:block;color:#eef7ff;margin:8px 0}
-.project-card{padding:7px 12px;margin-bottom:6px}
+.project-cards{display:grid;grid-auto-rows:1fr}
+.project-card{padding:7px 12px;margin-bottom:10px}
+.request-form{padding-block:12px}
+.request-form label{margin-top:9px}
+.request-form select,.request-form textarea{margin-top:5px;padding-block:10px}
 #dcontent .project-card .who{font-size:14px;margin-bottom:0}
 #dcontent .project-card .body{font-size:13px;line-height:1.4;margin-top:2px;word-break:keep-all}
 #dcontent .project-card .body strong{display:inline-block;margin:0}
@@ -394,7 +399,7 @@ function renderDetail(id,c,filter){
   button.type='button';
   button.className='nextRun linkBtn';
   button.onclick=()=>goTab('auto',id);
-  panel.append(button);
+  c.querySelector('.who').after(button);
   button.refresh=()=>{
     const next=nextRun(related);
     button.innerHTML='자동화 현황'+(next?`<strong>${next.label}</strong><span>다음 실행 · ${escapeText(next.name)}</span>`:related.length?`<span>관련 자동화 ${related.length}개</span>`:'');
@@ -671,8 +676,11 @@ function goTab(id,filter=''){
   if(sections[id]){
     renderDetail(id,c,filter);
   }else if(id==='life'){
-    c.innerHTML=`<nav class="life-links" aria-label="생활 바로가기">${TILES.slice(2,6).map((tile,j)=>
-      `<a class="tile detailLink" href="${tile.href}">${icon(habits[j][1])}${plainName(tile.name)}<small>${tile.desc}</small></a>`).join('')}</nav>
+    c.innerHTML=`<nav class="life-links" aria-label="생활 바로가기">${TILES.slice(2,6).map((tile,j)=>{
+      const id=habits[j][1],info=DATA.life?.find(row=>row.href===tile.href);
+      const status=homeHeadline(id,info)||(DATA.failed?'불러오기 실패':DATA.life?'현황 없음':'불러오는 중…');
+      return `<a class="tile detailLink" href="${tile.href}">${icon(id)}${plainName(tile.name)}<small>${tile.desc}</small><span class="st">${escapeText(status)}</span></a>`;
+    }).join('')}</nav>
       <section class="card interlude life"></section>`
       +`<button class="linkBtn" onclick="goTab('auto','life')">생활 자동화 현황 ›</button>`;
     mountLife(c.querySelector('.life'));
@@ -684,7 +692,7 @@ function goTab(id,filter=''){
        <div class="body">${escapeText(p.stage)} <strong>→ ${escapeText(p.next)}</strong>${p.blocked&&p.blocked!=='없음'?'<br>'+escapeText(p.blocked):''}</div>
        <button class="linkBtn" data-request="${i}">지시 작성</button>
        ${p.name.includes('게임')?'<a class="linkBtn" style="display:inline-block;text-decoration:none" href="https://chatgpt.com/c/6b2942a0-15b4-83e8-bef6-978b170e7f27">GPT 작업창 ›</a>':''}</div>`).join('');
-    c.innerHTML=rows+`<div class="card"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
+    c.innerHTML=`<div class="project-cards">${rows}</div><div class="card request-form"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
       <label>내용</label><textarea id="reqtext" rows="3" placeholder="무엇을 해 드릴까요?"></textarea>
       <button class="btn" onclick="sendRequest()">지시 보내기</button>
