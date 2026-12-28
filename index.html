@@ -24,7 +24,7 @@ h2{font-size:20px;margin:4px 0 12px}
 .dots{display:flex;gap:6px;margin:8px 0 12px}
 .summary-scroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 .summary-scroll::-webkit-scrollbar{display:none}
-.summary-card{flex:0 0 92%;height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
+.summary-card{flex:0 0 100%;height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
 .dots span{width:18px;height:4px;border-radius:2px;background:#48484a}
 .dots span.on{background:#fff}
 .btn{display:block;width:100%;background:#0a84ff;color:#fff;border:0;border-radius:14px;padding:13px;font-size:15px;margin-top:10px}
@@ -58,18 +58,10 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
   <a class="tile" href="https://github.com/kjss5001-cloud/Project-Folktale/blob/reports/reports/Folktale-01-Latest.pdf">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
   <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
-<div id="garden" style="margin:18px -14px -90px;position:relative;height:210px;overflow:hidden;background:linear-gradient(180deg,transparent 0%,#dcefd8 38%,#b7d9a8 100%);-webkit-mask-image:linear-gradient(to bottom,transparent,black 32%);mask-image:linear-gradient(to bottom,transparent,black 32%)">
-  
-  <div id="pet-state" style="position:absolute;top:10px;right:14px;font-size:12px;color:#33513a"></div>
-  <div style="position:absolute;bottom:-42px;left:-25%;width:90%;height:90px;border-radius:50%;background:#9cc98a;transform:rotate(3deg)"></div>
-  <div style="position:absolute;bottom:-35px;right:-30%;width:90%;height:90px;border-radius:50%;background:#cddfc3;transform:rotate(-4deg)"></div>
-  <div style="position:absolute;bottom:16px;left:12%;font-size:15px;filter:saturate(.72);opacity:.85">🌷</div>
-  <div style="position:absolute;bottom:30px;left:34%;font-size:11px;filter:saturate(.72);opacity:.85">🌼</div>
-  <div style="position:absolute;bottom:12px;right:16%;font-size:19px;filter:saturate(.72);opacity:.85">🌻</div>
-  <div style="position:absolute;bottom:34px;right:38%;font-size:11px;filter:saturate(.72);opacity:.85">🌸</div>
-  <div style="position:absolute;bottom:20px;left:58%;font-size:15px;filter:saturate(.72);opacity:.85">🌿</div>
-  <div id="pet" style="position:absolute;bottom:22px;left:45%;font-size:32px;filter:drop-shadow(0 3px 2px #526b4226);transition:left 1.6s ease,bottom .5s ease;cursor:pointer;z-index:1">🐰</div>
-  <div id="pet-msg" style="position:absolute;top:36px;left:0;right:0;text-align:center;font-size:13px;color:#33513a"></div>
+<div id="garden" style="margin:18px -14px 0;position:relative;height:230px;overflow:hidden">
+  <canvas id="garden-canvas" style="width:100%;height:100%;display:block"></canvas>
+  <div id="pet-state" style="position:absolute;top:8px;right:14px;font-size:12px;color:#33513a"></div>
+  <div id="pet-msg" style="position:absolute;top:30px;left:0;right:0;text-align:center;font-size:13px;color:#33513a"></div>
 </div>
 
 <div id="view-detail" class="hidden">
@@ -143,7 +135,7 @@ function goTab(id){
       g.items.map(a=>`<div class="row"><div>${a.name}<br><span>${a.when} · ${a.desc}</span></div><div>정상</div></div>`).join('')+
       `</div>`).join('')||'불러오는 중…';
   }else if(id==='req'){
-    title.textContent='📥 요청함';
+    title.textContent='📥 프로젝트';
     const rows=(DATA.projects||[]).map(p=>
       `<div class="card"><div class="who"><span>${p.name}</span><span>${p.owner}</span></div>
        <div class="body">단계: ${p.stage}<br>다음: ${p.next}<br>막힌 점: ${p.blocked||'없음'}</div></div>`).join('');
@@ -211,24 +203,76 @@ fetch('data.json').then(r=>r.json()).then(d=>{
         +`<br><span style="opacity:.75;font-size:13px">눌러서 날씨 보기</span>`;
       document.getElementById('mood-body').innerHTML=window.__weather;
     }).catch(()=>{document.getElementById('mood-body').textContent='날씨를 불러오지 못했어요.';});
-  // 펫: 전날 이행 기준 상태 (data.json pet)
-  const pet=document.getElementById('pet');
-  let lively=true;
+  // 정원 캔버스: 키우는 느낌 (성장 단계는 localStorage 일수)
+  const cv=document.getElementById('garden-canvas');
+  const ctx=cv.getContext('2d');
+  let lively=true, petX=0.45, petTarget=0.45, hop=0;
+  const born=+(localStorage.getItem('garden-born')||Date.now());
+  localStorage.setItem('garden-born',born);
+  const days=Math.floor((Date.now()-born)/86400000);
+  const stage=Math.min(4,Math.floor(days/3)); // 0씨앗 1새싹 2줄기 3꽃봉오리 4꽃
   window.__setPet=function(p){
     lively=!p||p.mood!=='down';
-    document.getElementById('pet-state').textContent=p?p.label:'';
-    pet.textContent=lively?'🐰':'🐢';
-    if(!lively)pet.style.filter='grayscale(.5)';
+    document.getElementById('pet-state').textContent=(p?p.label:'')+` · 정원 ${days+1}일째`;
   };
-  setInterval(()=>{
-    pet.style.left=(8+Math.random()*78)+'%';
-    pet.style.bottom=(lively?22+Math.random()*36:18+Math.random()*8)+'px';
-  },lively?1600:3200);
-  pet.onclick=()=>{
+  function resize(){cv.width=cv.clientWidth*2;cv.height=cv.clientHeight*2;}
+  resize();
+  function draw(t){
+    const W=cv.width,H=cv.height;
+    const sky=ctx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,'rgba(168,200,236,0)');sky.addColorStop(.45,'#dcefd8');sky.addColorStop(1,'#a9d69a');
+    ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+    // 언덕
+    ctx.fillStyle='#9cc98a';ctx.beginPath();ctx.ellipse(W*.18,H*1.08,W*.62,H*.42,0,0,7);ctx.fill();
+    ctx.fillStyle='#7fb56e';ctx.beginPath();ctx.ellipse(W*.85,H*1.12,W*.6,H*.44,0,0,7);ctx.fill();
+    // 꽃들 (그려서)
+    const flowers=[[.12,.82,'#f783ac'],[.3,.9,'#ffd43b'],[.68,.86,'#ff8787'],[.86,.92,'#b197fc'],[.52,.94,'#ffa94d']];
+    flowers.forEach(([x,y,c],i)=>{
+      const fx=x*W,fy=y*H,sway=Math.sin(t/900+i)*3;
+      ctx.strokeStyle='#4d7c4d';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(fx,fy+26);ctx.quadraticCurveTo(fx+sway,fy+12,fx+sway,fy);ctx.stroke();
+      ctx.fillStyle=c;
+      for(let k=0;k<5;k++){const a=k/5*Math.PI*2;
+        ctx.beginPath();ctx.ellipse(fx+sway+Math.cos(a)*9,fy+Math.sin(a)*9,8,6,a,0,7);ctx.fill();}
+      ctx.fillStyle='#fff3bf';ctx.beginPath();ctx.arc(fx+sway,fy,6,0,7);ctx.fill();
+    });
+    // 키우는 식물 (중앙)
+    const px=W*.5,py=H*.96,grow=[10,34,64,84,104][stage];
+    ctx.strokeStyle='#3d6b3d';ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(px,py);ctx.quadraticCurveTo(px+4,py-grow*.6,px,py-grow);ctx.stroke();
+    if(stage>=1){ctx.fillStyle='#69db7c';
+      ctx.beginPath();ctx.ellipse(px-16,py-grow*.55,17,8,-.6,0,7);ctx.fill();
+      ctx.beginPath();ctx.ellipse(px+16,py-grow*.75,17,8,.6,0,7);ctx.fill();}
+    if(stage>=3){ctx.fillStyle=stage===4?'#f783ac':'#fab005';
+      const r=stage===4?26:15;
+      for(let k=0;k<6;k++){const a=k/6*Math.PI*2+t/4000;
+        ctx.beginPath();ctx.ellipse(px+Math.cos(a)*r*.7,py-grow+Math.sin(a)*r*.7,r*.55,r*.4,a,0,7);ctx.fill();}
+      ctx.fillStyle='#fff3bf';ctx.beginPath();ctx.arc(px,py-grow,9,0,7);ctx.fill();}
+    // 펫 (그린 토끼)
+    petX+=(petTarget-petX)*.012;
+    if(Math.abs(petTarget-petX)<.02&&Math.random()<.004)petTarget=.12+Math.random()*.76;
+    hop=Math.max(0,hop-.06);
+    const bounce=lively?Math.abs(Math.sin(t/260))*10:Math.abs(Math.sin(t/700))*3;
+    const bx=petX*W,by=H*.9-bounce-hop*46;
+    ctx.fillStyle=lively?'#ffffff':'#ced4da';
+    ctx.beginPath();ctx.ellipse(bx,by,30,24,0,0,7);ctx.fill(); // 몸
+    ctx.beginPath();ctx.arc(bx+24,by-16,17,0,7);ctx.fill(); // 머리
+    ctx.beginPath();ctx.ellipse(bx+18,by-44,6,17,-.25,0,7);ctx.fill(); // 귀
+    ctx.beginPath();ctx.ellipse(bx+30,by-44,6,17,.25,0,7);ctx.fill();
+    ctx.fillStyle='#fcc2d7';
+    ctx.beginPath();ctx.ellipse(bx+18,by-44,3,11,-.25,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(bx+30,by-44,3,11,.25,0,7);ctx.fill();
+    ctx.fillStyle='#343a40';ctx.beginPath();ctx.arc(bx+30,by-18,3,0,7);ctx.fill(); // 눈
+    ctx.fillStyle='#ff8fab';ctx.beginPath();ctx.arc(bx+40,by-12,3.4,0,7);ctx.fill(); // 코
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx-30,by-4,9,0,7);ctx.fill(); // 꼬리
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+  cv.onclick=()=>{
+    hop=1;
     const msgs=lively?['오늘도 힘내요!','잘하고 있어요!','폴짝!']:['조금 쉬어가요…','내일은 더 나을 거예요'];
     const el=document.getElementById('pet-msg');
     el.textContent=msgs[Math.floor(Math.random()*msgs.length)];
-    pet.style.bottom='64px';
     setTimeout(()=>{el.textContent='';},1800);
   };
 })();
