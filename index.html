@@ -25,7 +25,7 @@ h2{font-size:20px;margin:4px 0 12px}
 .dots{display:flex;gap:6px;margin:8px 0 12px}
 .summary-scroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 .summary-scroll::-webkit-scrollbar{display:none}
-.summary-card{flex:0 0 100%;height:210px;overflow-y:auto;-webkit-overflow-scrolling:touch;-webkit-overflow-scrolling:touch;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
+.summary-card{flex:0 0 100%;height:210px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scroll-snap-align:center;background:#2c2c2e;border-radius:18px;padding:14px;color:#fff;text-decoration:none;display:block}
 .dots span{width:18px;height:4px;border-radius:2px;background:#48484a}
 .dots span.on{background:#fff}
 .btn{display:block;width:100%;background:#0a84ff;color:#fff;border:0;border-radius:14px;padding:13px;font-size:15px;margin-top:10px}
@@ -84,8 +84,8 @@ h2{font-size:19px;margin:22px 0 12px}
 .row>div:last-child{white-space:nowrap}
 input,textarea,select{background:#091421;border-color:#334960;font-size:16px}
 .btn{background:var(--mint);color:#092338;font-weight:700}
-.summary-card{height:auto;min-height:0;padding:12px 15px;background:linear-gradient(165deg,#142e42c9,#112032f5 68%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.summary-card .body{font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.summary-card{min-width:0;padding:12px 15px;background:linear-gradient(165deg,#142e42c9,#112032f5 68%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.summary-card .body{font-size:13px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 .summary-card .who,.card .who{color:var(--mint);margin-bottom:8px}
 .dots span{width:6px;height:6px;background:#35485d}
 .dots span.on{background:var(--mint);width:18px;border-radius:8px}
@@ -627,7 +627,7 @@ function show(){
   box.innerHTML=summaries.map(s=>
    `<a class="summary-card" href="${SUMMARY_HREF[s.who]||'#'}">
      <div class="who"><span>오늘의 종합 · ${escapeText(s.who)} ↗</span><span>${s.when||''}</span></div>
-     <div class="body">${escapeText(s.body?.split(/<br\s*\/?>/i)[0])}</div></a>`).join('');
+     <div class="body">${escapeText(s.body).replace(/&lt;br\s*\/?&gt;/gi,'\n')}</div></a>`).join('');
   box.onscroll=()=>{
     const idx=Math.round(box.scrollLeft/box.clientWidth);
     document.getElementById('d1').className=idx===0?'on':'';
