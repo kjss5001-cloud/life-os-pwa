@@ -769,7 +769,7 @@ function show(){
     document.getElementById('d2').className=idx===1?'on':'';
   };
 }
-fetch('data.json?v='+new Date(Date.now()+9*3600e3).toISOString().slice(0,10)+'-97').then(r=>r.json()).then(d=>{
+fetch('data.json?v='+new Date(Date.now()+9*3600e3).toISOString().slice(0,10)+'-102').then(r=>r.json()).then(d=>{
   DATA=d;dashboard();homeRun.refresh();if(curTab!=="home")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
 
 }).catch(()=>{DATA.failed=true;dashboard();if(sections[curTab]||curTab==="auto"||curTab==="life")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
