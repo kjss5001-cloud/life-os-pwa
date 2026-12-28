@@ -175,9 +175,7 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 #tiles .tile:nth-child(n+3) svg{color:#aecaff}
 .sectionTitle{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin:18px 0 10px}
 .sectionTitle small{font-size:11px;color:var(--muted);font-weight:500}
-#tiles .st{margin-top:6px}
-#tiles .st span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.75}
-#tiles .st b{font-weight:500;color:var(--muted);margin-right:6px}
+#tiles .st{margin-top:5px;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #tiles time{display:block;margin-top:6px;font-size:11px;font-weight:400;color:var(--muted)}
 .interlude .filters{margin:12px 0 0}
 .interlude textarea{resize:vertical;line-height:1.5}
@@ -393,42 +391,35 @@ function automationItems(){
 }
 const tileIcons=['schedule','cleanup','money','health','job','shirt'];
 const firstLine=value=>String(value||'').split(/<br\s*\/?>/i)[0].trim();
-function spaceStatus(key,value){
-  const line=firstLine(value);
-  switch(key){
-    case 'date':return line.split(' · ')[0].replace(/^이번 코스 /,'');
-    case 'travel':return line.replace(/^후보 \S+ /,'').replace(/\s*\(.*?기준\)$/,'').replace('숙소 예약 완료','숙소 예약');
-    case 'outfit':return line.replace('요일 ',' ').replace(' 갱신 예정',' 예정');
-    case 'saved':return line.replace(/^저장 게시물 /,'');
-    case 'mail':{
-      const parts=line.split(' · '),counts=parts.map(part=>part.match(/안 읽음 ([\d,]+)건/));
-      if(counts.every(Boolean))return '안 읽음 '+counts.reduce((sum,m)=>sum+Number(m[1].replaceAll(',','')),0)+'건';
-      return line;
-    }
-    case 'sites':return line.replace(/^탈퇴 /,'');
-    default:return line;
+function homeHeadline(id,info){
+  if(!info)return '';
+  if(info.headline)return info.headline;
+  const join=(...parts)=>parts.filter(Boolean).join(' · ');
+  if(id==='schedule'){
+    const date=firstLine(info.date).split(' · ')[0].replace(/^이번 코스 /,'데이트 ');
+    const trip=firstLine(info.travel).replace(/^후보 \S+ /,'').replace(/\s*\(.*?기준\)$/,'');
+    return join(date,trip||firstLine(info.outfit));
   }
-}
-function miniStatus(body=''){
-  const rows=new Map();
-  for(const part of body.split(/<br\s*\/?>|\s+·\s+/i)){
-    const text=part.trim().replace(/^(\d+월) 예산·잔액 검산 /,'$1 예산·잔액 ')
-      .replace(/^계좌·카드 자동 기록 /,'계좌·카드 기록 ');
-    if(!text)continue;
-    const match=text.match(/^(계좌·카드|\d+월 예산·잔액|체중·현황|식단|운동|목표|공고탐색|직접|자동|자사|스케줄|루틴|장보기|옷장)\s+(.+)$/);
-    const [,label,value]=match||[null,'',text];
-    if(!rows.has(label||text))rows.set(label||text,[label,value]);
+  if(id==='cleanup'){
+    const mail=firstLine(info.mail),parts=mail.split(' · ');
+    const counts=parts.map(part=>part.match(/안 읽음 ([\d,]+)건/));
+    const unread=counts.every(Boolean)?'안 읽음 '+counts.reduce((n,m)=>n+Number(m[1].replaceAll(',','')),0)+'건':mail;
+    return join(unread,firstLine(info.saved).replace(/^저장 게시물 /,'저장 ')||firstLine(info.sites));
   }
-  return [...rows.values()];
+  const parts=(info.body||'').split(/<br\s*\/?>|\s+·\s+/i).map(s=>s.trim()).filter(Boolean);
+  const patterns={
+    money:[/^계좌·카드/,/^\d+월/],health:[/^운동/,/^식단/],
+    job:[/^공고/,/^(직접|결과)/],shirt:[/^루틴/,/^옷장/]
+  };
+  const picks=patterns[id].map(pattern=>parts.find(s=>pattern.test(s))).filter(Boolean);
+  return (picks.length?picks:parts.slice(0,2)).map(s=>s.replace(/^계좌·카드 자동 기록 /,'자동 기록 ')
+    .replace(/^(\d+월) 예산·잔액 검산 /,'$1 검산 ').replace(/^공고탐색 /,'공고 ').replace(/^직접 결과 /,'결과 ')).join(' · ');
 }
 function dashboard(){
   document.getElementById('tiles').innerHTML=TILES.map((t,i)=>{
     const id=tileIcons[i],space=sections[id];
     const info=space?DATA[id]:DATA.life?.find(row=>row.href===t.href);
-    const rows=space?space.map(([key,label])=>[({saved:"저장",sites:"탈퇴"})[key]||label,spaceStatus(key,info?.[key])])
-      :miniStatus(info?.body);
-    const status=rows.filter(([,text])=>text).map(([label,text])=>
-      `<span>${label?`<b>${label}</b>`:''}${escapeText(text)}</span>`).join('')||
+    const status=escapeText(homeHeadline(id,info))||
       (DATA.failed?'불러오기 실패':info||DATA.summaries?'현황 없음':'불러오는 중…');
     return `<a class="tile" href="${t.href}">${icon(id)}${plainName(t.name)}
       <span class="st">${status}</span>${info?.when?`<time>${escapeText(info.when)}</time>`:''}</a>`;
