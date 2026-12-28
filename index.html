@@ -194,12 +194,23 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .filters [aria-pressed=true],.linkBtn[aria-pressed=true]{color:var(--mint);background:#63f6d315;border-color:#63f6d344}
 .linkBtn{color:var(--mint);margin-top:10px}
 .interlude.life{--accent:var(--mint);margin-top:0;background:linear-gradient(145deg,#15364a,#102036 72%)}
-.life .filters{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0}
+.life .shortcuts,.life .filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:7px 0}
+.life .shortcuts{margin-bottom:14px}
+.life .shortcuts a{display:flex;flex-direction:column;align-items:center;gap:3px;background:#ffffff09;border:1px solid var(--line);border-radius:12px;padding:8px 0;font-size:12px}
+.life .shortcuts svg{color:var(--mint);width:18px;height:18px}
+.life .shortcuts small{font-size:11px}
+.life .shell-row{flex-wrap:wrap;margin:5px 0}
+@media(max-width:360px),(max-height:710px){
+  .interlude.life{padding:10px}
+  .life .shortcuts{margin-bottom:8px}
+  .life .shortcuts a{padding:5px 0}
+  .life .shell-row button{padding:0 5px}
+}
 .life .filters button{padding:4px;min-height:44px}
 .life .jump{font-size:15px;font-weight:650}
 .life small{display:block;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
 .life textarea{margin:8px 0 12px}
-.life .minutes{display:flex;gap:6px;margin:12px 0 4px}
+.life .minutes{display:flex;gap:6px;margin:7px 0 4px}
 .life .minutes button{flex:1;border:1px solid var(--line);border-radius:12px;min-height:40px;background:#ffffff08;color:white}
 .life .minutes [aria-pressed=true]{background:#ffe1a0;color:#102035}
 .life .catch{color:#ffe1a0;margin:8px 0 2px;font-size:13px}
@@ -452,7 +463,10 @@ function mountLife(box){
   const earned=Object.values(state.history||{}).filter(row=>row.includes(i)).length+Number(done);
   const reward=state.claimed.includes(i)&&!done?'오늘 이 분야의 조개는 이미 모았어요':
     ['오늘의 첫 조개를 찾아봐요','첫 번째 분야를 챙겼어요','두 분야를 챙겼어요','한 분야만 더 챙겨 봐요','오늘 네 분야를 다 챙겼어요!'][count];
-  box.innerHTML=`<header><h3>지금 몇 분 있어요?</h3><span>오늘 ${count} / 4</span></header>
+  box.innerHTML=`<header><h3>피클 바로가기</h3></header>
+    <nav class="shortcuts" aria-label="피클 바로가기">${TILES.slice(2,6).map((tile,j)=>
+      `<a href="${tile.href}">${icon(habits[j][1])}<strong>${plainName(tile.name)}</strong><small>${['가계부','식단·운동','QA','옷'][j]} ↗</small></a>`).join('')}</nav>
+    <header><h3>오늘 챙길 거</h3><span>오늘 ${count} / 4</span></header>
     <div class="minutes">${minutes.map((m,j)=>`<button data-slot="${j}" aria-pressed="${slot===j}">${m}분</button>`).join('')}</div>
     <div class="filters">${habits.map(([label],j)=>`<button data-habit="${j}" aria-pressed="${i===j}">${label}${state.done.includes(j)?' ✓':''}</button>`).join('')}</div>
     <small class="status">${escapeText(info?.body|| (DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…')).replace(/&lt;br\s*\/?&gt;/gi,' · ')}</small>
@@ -838,18 +852,20 @@ const refreshGarden=(function garden(){
     }
     paint.restore();
   }
-  function draw(sample){
+  const pupScale=.72;
+  function draw(sample,angle=0){
     const [id,flip,px,py]=sample;
     const [cx,cy,w,h,img]=poses[id];
     if(!img.naturalWidth)return false;
     paint.clearRect(0,0,854,480);
     paint.save();
     paint.translate(px,py);
-    paint.scale(flip?-1:1,1);
+    paint.rotate(angle);
+    paint.scale(flip?-pupScale:pupScale,pupScale);
     paint.drawImage(img,-cx,-cy,w,h);
     if(sample[4]!=null&&shellDay===day)scallop(sample[4]);
     paint.restore();
-    current={id,flip,px,py};
+    current={id,flip,px,py,angle};
     return true;
   }
   function point(e){
@@ -857,8 +873,10 @@ const refreshGarden=(function garden(){
     if(!current||!box.width)return;
     const u=(e.clientX-box.left)*854/box.width,v=(e.clientY-box.top)*480/box.height;
     if(u<0||u>=854||v<0||v>=480)return;
-    const {id,flip,px,py}=current;
-    const dx=(u-px)*(flip?-1:1),dy=v-py;
+    const {id,flip,px,py,angle}=current;
+    const cos=Math.cos(angle),sin=Math.sin(angle);
+    const dx=((u-px)*cos+(v-py)*sin)*(flip?-1:1)/pupScale;
+    const dy=((v-py)*cos-(u-px)*sin)/pupScale;
     let part;
     if(paint.getImageData(u,v,1,1).data[3]>64){
       const [hx,hy,fx,fy,ax,ay]=clips.marks[id];
@@ -893,9 +911,64 @@ const refreshGarden=(function garden(){
     active=from==='idle'?null:from;
     queue.shell=true;
   }
+  // Play the filmed turn in source order. Stage four rolls into its stroke.
+  let route,phase,anchor;
+  function makeRoute(){
+    const lead=level===3?clips.down.filter(([id])=>id<128):[];
+    // The first four frames of stage two start mid-dive, tail raised.
+    const outward=[...lead,...clips.swim.slice(level===1?4:0)];
+    const loop=[...outward,...clips.moveTurn,...clips.leftSwim,...clips.moveTurnBack];
+    const right=outward.length+clips.moveTurn.length/2;
+    const leftEdge=loop.length-clips.moveTurnBack.length/2;
+    return loop.map(([id],i)=>{
+      const n=i<right?i+loop.length:i;
+      const t=n<leftEdge?(n-right)/(leftEdge-right):(n-leftEdge)/(loop.length+right-leftEdge);
+      const wave=Math.PI*(t+(n<leftEdge?0:1));
+      return [id,427+198*Math.cos(wave),235+44*Math.sin(wave+.45)];
+    });
+  }
+  function cruise(){
+    if(!phase){
+      // Ease back onto the loop from wherever the last interaction ended.
+      const nearEdge=left?x<314:x>540;
+      const i=nearEdge?route.findIndex(([,u])=>u>=592):0;
+      const [,u,v]=route[i];
+      phase={i,start:i,dx:x-427-(left?-1:1)*(u-427),dy:y-v};
+    }
+    const [id,u,v]=route[phase.i%route.length];
+    const t=Math.min(1,(phase.i-phase.start)/(route.length*.45)),drift=1-t*t*(3-2*t);
+    x=Math.max(205,Math.min(649,427+(left?-1:1)*(u-427)+phase.dx*drift));
+    y=v+phase.dy*drift;
+    queue.push([id,left,x,y]);
+    phase.i++;
+  }
+  // Find a short stretch of adjacent frames that leads into the requested pose.
+  function bridge(start,flip){
+    const [target,mirror,tx,ty]=queue[0];
+    const [hx,hy,fx,fy]=clips.marks[target];
+    const sign=flip===mirror?1:-1;
+    let best=Infinity,offset=0;
+    const at=d=>route[(start+d+route.length)%route.length][0];
+    for(let d=-5;d<=5;d++){
+      const [a,b,c,e]=clips.marks[at(d)];
+      const score=Math.hypot(a-sign*hx,b-hy,c-sign*fx,e-fy)+Math.abs(d)*9;
+      if(score<best){best=score;offset=d;}
+    }
+    for(let d=offset;d;d-=Math.sign(d)){
+      const t=Math.abs(d)/(Math.abs(offset)+1);
+      queue.unshift([at(d),flip,anchor[2]+(tx-anchor[2])*t,anchor[3]+(ty-anchor[3])*t]);
+    }
+  }
   function nextCut(){
     const tap=waiting;
     waiting=null;
+    const exit=tap&&phase?[phase.i-1,left]:null;
+    if(exit){
+      // Keep the direction visible at the moment of the tap.
+      const [hx]=clips.marks[current.id];
+      if(hx<0)left=!left;
+      phase=null;
+    }
     const prior=previous;previous=null;
     if(tap?.shell&&shellDay===day){
       shellCut(prior,tap.part);
@@ -921,11 +994,12 @@ const refreshGarden=(function garden(){
       }
     }else if(prior==='swim'){
       append(left?'settleLeft':'settleRight');
-    }else {append('idle');queue.idle=true;}
+    }else cruise();
+    if(exit)bridge(...exit);
   }
   function step(){
     if(!queue.length){queue=[];nextCut();}
-    if(draw(queue[0]))queue.shift();
+    if(!anchor&&draw(queue[0]))anchor=queue.shift();
   }
   function tick(now){
     if(now-waterTime>=125){
@@ -933,10 +1007,26 @@ const refreshGarden=(function garden(){
       seaIndex=(seaIndex+1)%seaFrames.length;
       ocean();
     }
-    const interval=queue.idle?125:83;
-    if(now-last>=interval){
-      last=now-(now-last)%interval;
-      step();
+    if(!anchor)step();
+    if(anchor){
+      if(!queue.length)step();
+      const next=queue[0];
+      const duration=phase?Math.max(104,4300/route.length):98;
+      const t=Math.min(1,(now-last)/duration);
+      // Interpolate position and head angle, painting only one silhouette.
+      if(poses[next[0]][4].naturalWidth){
+        const mix=(a,b)=>a+(b-a)*t;
+        const pose=t<.5?anchor:next;
+        const heading=([id,flip])=>{
+          const [hx,hy]=clips.marks[id];
+          return Math.atan2(hy,flip?-hx:hx);
+        };
+        const delta=heading(next)-heading(anchor);
+        const angle=Math.max(-.32,Math.min(.32,Math.atan2(Math.sin(delta),Math.cos(delta))));
+        const shell=anchor[4]!=null&&next[4]!=null?mix(anchor[4],next[4]):pose[4];
+        draw([pose[0],pose[1],mix(anchor[2],next[2]),mix(anchor[3],next[3]),shell],angle*(t-(t<.5?0:1)));
+        if(t===1){anchor=queue.shift();last=now;}
+      }else last=now;
     }
     frame=requestAnimationFrame(tick);
   }
@@ -944,7 +1034,12 @@ const refreshGarden=(function garden(){
     cancelAnimationFrame(frame);
     if(!visible||document.hidden)return;
     ocean();
-    if(!current)step();
+    if(motion.matches){
+      queue=[];phase=previous=active=waiting=null;
+      anchor=[clips.idle[0][0],left,x,y];
+      if(!draw(anchor))anchor=null;
+    }else if(!current)step();
+    last=performance.now();
     if(!motion.matches)frame=requestAnimationFrame(tick);
   }
   function touch(tap){
@@ -960,6 +1055,7 @@ const refreshGarden=(function garden(){
         if(choice!==0&&(queue.shell||motion.matches)){
           if(current)draw([current.id,current.flip,current.px,current.py]);
           // Finish the return without replaying a shell behind the words.
+          if(anchor)anchor=anchor.slice(0,4);
           queue=queue.filter(sample=>sample[4]==null);
           if(motion.matches)draw([clips.idle[0][0],left,x,y]);
         }
@@ -975,13 +1071,13 @@ const refreshGarden=(function garden(){
         return;
       }
     }
-    if(queue.idle)queue=[];
     waiting=tap;
     if(motion.matches){
       queue=[];
       if(!tap.part)active=null;
       nextCut();
-      draw(tap.shell?queue.find(sample=>sample[4]===.5):queue.at(-1));
+      anchor=tap.shell?queue.find(sample=>sample[4]===.5):queue.at(-1);
+      draw(anchor);
       queue=[];
       active=null;
     }
@@ -1005,11 +1101,12 @@ const refreshGarden=(function garden(){
     clearTimeout(timer);msg.hidden=true;
     press=current=waiting=active=previous=null;
     queue=[];seaIndex=0;left=false;x=427;y=232;
+    phase=anchor=null;route=makeRoute();
     const [waterData,animalData]=footage[level];
     seaFrames=waterData.map(decode);
     poses=animalData.map(item=>item&&[...item.slice(0,4),decode(item[4])]);
     seaFrames[0].onload=()=>{if(level===next)ocean()};
-    poses[clips.idle[0][0]][4].onload=()=>{if(level===next&&!current)step()};
+    poses[clips.idle[0][0]][4].onload=()=>{if(level===next&&!current)playback()};
     playback();
   }
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(garden);
