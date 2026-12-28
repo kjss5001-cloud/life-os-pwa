@@ -55,7 +55,7 @@ label{font-size:13px;color:#aeaeb2;display:block;margin-top:14px}
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
 <div class="grid" id="tiles"></div>
 <div style="display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px">
-  <a class="tile" href="https://github.com/kjss5001-cloud/Project-Folktale/blob/reports/reports/Folktale-01-Latest.pdf">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
+  <a class="tile" href="https://github.com/kjss5001-cloud/Project-Folktale/blob/reports/reports/Folktale-01-Latest.pdf?raw=true">🎮 게임 개발 보고서<small>Folktale-01-Latest.pdf</small></a>
   <button class="tile" disabled style="opacity:.45">▶️ 쇼츠 자동화<small>미구현</small></button>
 </div>
 <div id="garden" style="margin:18px -14px 0;position:relative;height:230px;overflow:hidden">
@@ -87,8 +87,8 @@ const TABS=[
  {id:'schedule',icon:'📅',name:'일정'},
  {id:'cleanup',icon:'🧹',name:'정리'},
  {id:'life',icon:'🌿',name:'생활'},
+ {id:'req',icon:'📥',name:'프로젝트'},
  {id:'auto',icon:'⚙️',name:'자동화'},
- {id:'req',icon:'📥',name:'요청함'},
 ];
 let DATA={},curTab='home';
 document.getElementById('tiles').innerHTML=TILES.map(t=>
@@ -199,8 +199,10 @@ fetch('data.json').then(r=>r.json()).then(d=>{
       const codes={0:'맑음',1:'대체로 맑음',2:'부분 흐림',3:'흐림',45:'안개',51:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',95:'천둥번개'};
       window.__weather=`서울 ${Math.round(c.temperature_2m)}° · ${codes[c.weather_code]||''}<br>최저 ${Math.round(dy.temperature_2m_min[0])}° / 최고 ${Math.round(dy.temperature_2m_max[0])}°<br><span style="opacity:.75;font-size:13px">눌러서 강수예측 보기</span>`;
       const now=new Date().getHours();
-      window.__rain=d.hourly.precipitation_probability.slice(now,now+8).map((p,i)=>`${(now+i)%24}시 ${p}%`).join(' · ')
-        +`<br><span style="opacity:.75;font-size:13px">눌러서 날씨 보기</span>`;
+      window.__rain='<div style="display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:6px">'
+        +d.hourly.precipitation_probability.slice(now,now+8).map((p,i)=>
+          `<div style="flex:1;text-align:center"><div style="font-size:11px">${p}%</div><div style="height:${Math.max(4,p*.6)}px;background:#4dabf7;border-radius:4px 4px 0 0;margin:2px 0"></div><div style="font-size:11px;opacity:.75">${(now+i)%24}시</div></div>`).join('')
+        +'</div><span style="opacity:.75;font-size:13px">눌러서 날씨 보기</span>';
       document.getElementById('mood-body').innerHTML=window.__weather;
     }).catch(()=>{document.getElementById('mood-body').textContent='날씨를 불러오지 못했어요.';});
   // 정원 캔버스: 키우는 느낌 (성장 단계는 localStorage 일수)
@@ -220,11 +222,23 @@ fetch('data.json').then(r=>r.json()).then(d=>{
   function draw(t){
     const W=cv.width,H=cv.height;
     const sky=ctx.createLinearGradient(0,0,0,H);
-    sky.addColorStop(0,'rgba(168,200,236,0)');sky.addColorStop(.45,'#dcefd8');sky.addColorStop(1,'#a9d69a');
+    sky.addColorStop(0,'rgba(135,180,235,0)');sky.addColorStop(.35,'#bfe3f5');sky.addColorStop(.65,'#dcefd8');sky.addColorStop(1,'#8fce7d');
     ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+    // 태양과 구름
+    const sun=ctx.createRadialGradient(W*.82,H*.2,4,W*.82,H*.2,90);
+    sun.addColorStop(0,'rgba(255,236,160,.95)');sun.addColorStop(1,'rgba(255,236,160,0)');
+    ctx.fillStyle=sun;ctx.beginPath();ctx.arc(W*.82,H*.2,90,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.85)';
+    [[.2,.18],[.55,.12]].forEach(([x,y],i)=>{
+      const cx=((x*W+t/90*(i+1))%(W+160))-80,cy=y*H;
+      ctx.beginPath();ctx.ellipse(cx,cy,52,17,0,0,7);ctx.fill();
+      ctx.beginPath();ctx.ellipse(cx+30,cy+6,38,13,0,0,7);ctx.fill();
+    });
     // 언덕
-    ctx.fillStyle='#9cc98a';ctx.beginPath();ctx.ellipse(W*.18,H*1.08,W*.62,H*.42,0,0,7);ctx.fill();
-    ctx.fillStyle='#7fb56e';ctx.beginPath();ctx.ellipse(W*.85,H*1.12,W*.6,H*.44,0,0,7);ctx.fill();
+    ctx.fillStyle='#a8d69a';ctx.beginPath();ctx.ellipse(W*.18,H*1.08,W*.62,H*.42,0,0,7);ctx.fill();
+    const hg=ctx.createLinearGradient(0,H*.55,0,H);
+    hg.addColorStop(0,'#8fc97f');hg.addColorStop(1,'#5d9c52');
+    ctx.fillStyle=hg;ctx.beginPath();ctx.ellipse(W*.85,H*1.12,W*.6,H*.44,0,0,7);ctx.fill();
     // 꽃들 (그려서)
     const flowers=[[.12,.82,'#f783ac'],[.3,.9,'#ffd43b'],[.68,.86,'#ff8787'],[.86,.92,'#b197fc'],[.52,.94,'#ffa94d']];
     flowers.forEach(([x,y,c],i)=>{
