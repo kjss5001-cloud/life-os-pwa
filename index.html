@@ -1080,7 +1080,7 @@ const refreshGarden=(function garden(){
     const completed=tasks.filter(t=>t.complete);
     const total=tasks.length?Math.round(100*completed.length/tasks.length):0;
     const old=level;
-    level=Math.min(3,Math.floor(total/25));
+    level=2;
     const stage=levels[level];
     sea.style.setProperty('--growth',[24,37,54,78][level]+'%');
     for(const key of ['green','light','glow'])sea.style.setProperty('--'+key,stage[key]);
