@@ -1464,7 +1464,6 @@ const refreshGarden=(function garden(){
       data[i]*=a;data[i+1]*=a;data[i+2]*=a;
     }
     const sample={key,data,grey,mass,mx:mx/mass,my:my/mass,left,right,top,bottom};
-    if(level===1)sample.contour=contour(data);
     if(samples.size>=8)samples.delete(samples.keys().next().value);
     samples.set(key,sample);
     return sample;
@@ -1595,6 +1594,111 @@ const refreshGarden=(function garden(){
       offsetsY[i]=vy+(offsetsY[i]-vy)*weight;
     }
   }
+  // At occlusions a bounding-box extreme changes body parts. Follow
+  // the tail or paw itself in unmirrored buffer coordinates through the cut.
+  function guideLimbs(next,t){
+    const from=anchor[0],to=next[0];
+    const tuck=from===147&&to===148;
+    const paw=(from===135||from===136)&&to===from+1;
+    const reverse=from===151&&to===144;
+    if(!tuck&&!paw&&!reverse&&!(from===144&&to===151))return;
+    const sign=(reverse?anchor[1]:next[1])?-1:1;
+    const time=reverse?1-t:t;
+    const [vx,vy]=tuck?[-55,-15]:!paw?[4,15]:from===135?[12,0]:[-8,-18];
+    const fade=value=>ease(Math.max(0,Math.min(1,value)));
+    for(let i=0;i<cols*rows;i++){
+      const x=sign*(8*(i%cols)+4-W/2)-vx*time,y=8*(i/cols|0)+4-vy*time;
+      const weight=tuck?fade((x-15)/70)*fade((123-y)/24):
+        paw?fade((x-43)/30)*fade((y-100)/40):fade((y-150)/36)*fade((50-Math.abs(x-12))/30);
+      offsetsX[i]+=(vx*sign*(reverse?-1:1)-offsetsX[i])*weight;
+      offsetsY[i]+=(vy*(reverse?-1:1)-offsetsY[i])*weight;
+    }
+  }
+  // Spread pose readback, mask construction and registration across
+  // separate ticks. Peek only, since a tap can replace the next cruise cut.
+  function prepareSwim(b,t){
+    if(t<.15||waiting)return;
+    const future=queue[1]||(phase&&[route[phase.i%route.length][0],left]);
+    if(!future||!poses[future[0]][4].naturalWidth)return;
+    const sample=samples.get(2*future[0]+Number(future[1]));
+    if(!sample)pixels(future);
+    else if(!sample.mask)sample.mask=bodyMask(sample);
+    else if(t>=.5)motionField(b,sample);
+  }
+  // Level 2 has partially transparent whiskers and detached matte fragments.
+  // Measure from the solid body, not from every non-opaque source pixel.
+  function bodyMask(sample){
+    const mask=new Int8Array(W*H),data=sample.data;
+    mask.fill(-63);
+    const start=Math.max(1,sample.top-32)*W,end=Math.min(H-1,sample.bottom+33)*W;
+    // Signed distance in half pixels, saturated away from the outline.
+    for(let i=start;i<end;i++){
+      const x=mask[i-1],y=mask[i-W];
+      mask[i]=data[i*4+3]>=160?Math.max(1,Math.min(63,x+2,y+2)):
+        Math.min(-1,Math.max(-63,x-2,y-2));
+    }
+    for(let i=end-1;i>=start;i--){
+      const x=mask[i+1],y=mask[i+W];
+      mask[i]=mask[i]>0?Math.max(1,Math.min(mask[i],x+2,y+2)):
+        Math.min(-1,Math.max(mask[i],x-2,y-2));
+    }
+    return mask;
+  }
+  // One moving matte and one texture sample. Where a paw is occluded,
+  // take fur from the visible side instead of exposing a second outline.
+  function swimPixels(a,b,tiles,t){
+    const A=a.mask??=bodyMask(a),B=b.mask??=bodyMask(b);
+    const out=output.data,early=t<.5;
+    let mass=0,mx=0,my=0;
+    for(const tile of tiles){
+      const x0=4+(tile%cols)*8,y0=4+(tile/cols|0)*8;
+      for(let y=y0;y<y0+8;y++){
+        const v=(y-y0+.5)/8;
+        const lx=offsetsX[tile]*(1-v)+offsetsX[tile+cols]*v;
+        const ly=offsetsY[tile]*(1-v)+offsetsY[tile+cols]*v;
+        const du=((offsetsX[tile+1]*(1-v)+offsetsX[tile+cols+1]*v)-lx)/8;
+        const dv=((offsetsY[tile+1]*(1-v)+offsetsY[tile+cols+1]*v)-ly)/8;
+        for(let x=x0;x<x0+8;x++){
+          const sx=lx+du*(x-x0+.5),sy=ly+dv*(x-x0+.5);
+          const ax=x-t*sx,ay=y-t*sy,bx=ax+sx,by=ay+sy;
+          if(ax<0||bx<0||ay<0||by<0||ax>=W-1||bx>=W-1||ay>=H-1||by>=H-1)continue;
+          const ma=A[(ay|0)*W+(ax|0)],mb=B[(by|0)*W+(bx|0)];
+          if(ma< -4&&mb< -4)continue;
+          const da=lookup(A,W,ax,ay),db=lookup(B,W,bx,by);
+          const edge=da+(db-da)*t;
+          if(edge<=-1)continue;
+          // Project small rim mismatches inward along the source normal.
+          // Only borrow from the other pose where the source is missing.
+          let data=early?a.data:b.data;
+          const mask=early?A:B;
+          let u=early?ax:bx,vv=early?ay:by;
+          const depth=early?da:db;
+          const inset=Math.min(5,edge*.5);
+          if(depth<inset){
+            if(depth>=-6){
+              const index=(vv|0)*W+(u|0),pull=(inset-depth)*.25;
+              u+=(mask[index+1]-mask[index-1])*pull;
+              vv+=(mask[index+W]-mask[index-W])*pull;
+            }
+            if(depth< -6||!(mask[(vv|0)*W+(u|0)]>=1)){
+              const other=early?db>da:da>db;
+              data=other?(early?b.data:a.data):data;
+              u=early!==other?ax:bx;vv=early!==other?ay:by;
+            }
+          }
+          const i=((vv|0)*W+(u|0))*4,k=(y*W+x)*4;
+          const fx=u-(u|0),fy=vv-(vv|0),opacity=Math.min(255,127.5*(1+edge));
+          const gain=255/Math.max(1,channel(data,i+3,fx,fy));
+          out[k]=gain*channel(data,i,fx,fy);
+          out[k+1]=gain*channel(data,i+1,fx,fy);
+          out[k+2]=gain*channel(data,i+2,fx,fy);
+          out[k+3]=opacity;
+          mass+=opacity;mx+=opacity*x;my+=opacity*y;
+        }
+      }
+    }
+    return {mass,mx,my};
+  }
   function interpolate(next,t,px,py,gift){
     const a=pixels(anchor),b=pixels(next),{dx:flowX,dy:flowY,tiles}=motionField(a,b);
     const src=a.data,dst=b.data,out=output.data;
@@ -1608,13 +1712,14 @@ const refreshGarden=(function garden(){
       offsetsY[i]=8*lookup(flowY,cols,mx,my);
     }
     const turning=pivot(anchor,next)||clips.pivotEnd?.some(([id])=>id===anchor[0]||id===next[0]);
+    const swim=level===1&&!queue.joining&&gift==null;
     if(turning){
       // Loose ends (especially the tail) can fade out in place when flow
       // misses a large displacement. Guide the outer grid to the moving
       // silhouette bounds while keeping the interior texture motion.
       const guide=(flow,pos,lo,hi,start,end)=>{
         const dl=pos-lo,dr=hi-pos;
-        const weight=ease(Math.max(0,Math.min(1,1-Math.min(dl,dr)/44)));
+        const weight=ease(Math.max(0,Math.min(1,1-Math.min(dl,dr)/(swim?24:44))));
         return flow+((dl<dr?start:end)-flow)*weight;
       };
       const l=b.left-a.left,r=b.right-a.right,u=b.top-a.top,d=b.bottom-a.bottom;
@@ -1625,9 +1730,13 @@ const refreshGarden=(function garden(){
     }
     // Include the glide between the two pivots, even on non-pivot frames.
     translateFace(next,t);
+    if(swim){
+      guideLimbs(next,t);
+      prepareSwim(b,t);
+    }
     const singleEdge=level===1||(level===0&&turning)||
       (queue.joining||gift!=null)&&(level!==0||gift==null);
-    if(singleEdge){
+    if(singleEdge&&!swim){
       a.contour??=contour(src);
       b.contour??=contour(dst);
     }
@@ -1637,7 +1746,8 @@ const refreshGarden=(function garden(){
     const detail=ease(Math.max(0,Math.min(1,(t-.43)/.14)));
     let mass=0,mx=0,my=0;
     out.fill(0);
-    for(const tile of tiles){
+    if(swim)({mass,mx,my}=swimPixels(a,b,tiles,t));
+    else for(const tile of tiles){
       const x0=4+(tile%cols)*8,y0=4+(tile/cols|0)*8;
       for(let y=y0;y<y0+8;y++){
         const v=(y-y0+.5)/8;
@@ -1718,7 +1828,13 @@ const refreshGarden=(function garden(){
   }
   let renderedAt;
   function tick(now){
-    const dt=Math.max(0,Math.min(50,now-renderedAt));
+    // Limit travel and pose progress together after a late display callback.
+    // Keep the original clock for the entire shell take.
+    let dt=Math.max(0,Math.min(50,now-renderedAt));
+    if(level===1&&!queue.joining&&!waiting?.shell&&dt>25){
+      last+=now-renderedAt-25;
+      dt=25;
+    }
     renderedAt=now;
     if(now-waterTime>=125){
       waterTime=now-(now-waterTime)%125;
