@@ -357,6 +357,15 @@ function renderDetail(id,c,filter){
       <button class="route" onclick="goTab('cleanup')">${place?'저장 글에서 찾은 곳 · '+escapeText(place):'정리에서 가고 싶은 곳 적기'}</button>`:
       `<button class="route" onclick="goTab('schedule')">일정에서 장소 후보 보기</button>`}
   </section>`;
+  for(const link of c.querySelectorAll('a.detailLink')){
+    link.addEventListener('click',()=>{
+      const space=link.pathname.slice(1),tab=link.hash.slice('#tab='.length);
+      fetch('https://life-os-relay.life-os-hj.workers.dev/intent',{
+        method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({space,tab})
+      }).catch(()=>{});
+    });
+  }
   const panel=c.querySelector('.interlude'),note=panel.querySelector('textarea');
   const buttons=panel.querySelectorAll('[data-note]');
   function selectNote(button){
