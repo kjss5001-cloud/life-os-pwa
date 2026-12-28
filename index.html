@@ -394,6 +394,9 @@ function renderDetail(id,c,filter){
     savePanel('life-os.habits',{...habitState(),index:3});
     goTab('life');
   };
+  appendRunButton(c,id);
+}
+function appendRunButton(c,id){
   const related=(automationItems()||[]).filter(item=>runMatches(id,item));
   const button=document.createElement('button');
   button.type='button';
@@ -500,7 +503,7 @@ function mountLife(box){
   const info=DATA.life?.find(row=>row.href===TILES[i+2].href)||DATA.life?.[i];
   const noteKey='life-os.lifeNote.'+symbol;
   const earned=Object.values(state.history||{}).filter(row=>row.includes(i)).length+Number(done);
-  box.innerHTML=`<header><h3>오늘 챙길 거</h3><span>${count}/${habits.length}</span></header>
+  box.innerHTML=`<header><h3>오늘의 뽑기</h3><span>${count}/${habits.length}</span></header>
     <a class="jump" href="${TILES[i+2].href}">${icon(symbol)}${name} · ${task}</a>
     <footer><button>다른 분야 뽑기</button><button aria-pressed="${done}">${done?'완료 취소':'완료'}</button></footer>
     <div class="shell-row">
@@ -681,9 +684,9 @@ function goTab(id,filter=''){
       const status=homeHeadline(id,info)||(DATA.failed?'불러오기 실패':DATA.life?'현황 없음':'불러오는 중…');
       return `<a class="tile detailLink" href="${tile.href}">${icon(id)}${plainName(tile.name)}<small>${tile.desc}</small><span class="st">${escapeText(status)}</span></a>`;
     }).join('')}</nav>
-      <section class="card interlude life"></section>`
-      +`<button class="linkBtn" onclick="goTab('auto','life')">생활 자동화 현황 ›</button>`;
+      <section class="card interlude life"></section>`;
     mountLife(c.querySelector('.life'));
+    appendRunButton(c,id);
   }else if(id==='auto'){
     renderRuns(c,filter);
   }else if(id==='req'){
@@ -700,8 +703,8 @@ function goTab(id,filter=''){
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
       <label>내용</label><textarea id="reqtext" rows="3" placeholder="무엇을 해 드릴까요?"></textarea>
       <button class="btn" onclick="sendRequest()">지시 보내기</button>
-      <div class="note">초안은 이 기기에 저장돼요. 담당과 내용을 확인한 뒤 보내세요.</div></div>
-    <button class="linkBtn" style="margin:0 0 16px" onclick="goTab('auto','req')">프로젝트 자동화 현황 ›</button>`;
+      <div class="note">초안은 이 기기에 저장돼요. 담당과 내용을 확인한 뒤 보내세요.</div></div>`;
+    appendRunButton(c,id);
     const who=c.querySelector('#who2'),memo=c.querySelector('#reqtext');
     for(const owner of new Set((DATA.projects||[]).map(p=>p.owner))){
       if(owner&&![...who.options].some(o=>o.value===owner))who.add(new Option(owner,owner));
