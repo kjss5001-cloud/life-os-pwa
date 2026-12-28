@@ -153,6 +153,16 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .status svg,.clock svg{width:17px;height:17px}
 .status.ok{color:var(--mint)}
 .status.warn{color:#ffca93}
+#homeRun{margin:0 0 12px;padding:12px 14px;background:#10283a;border:1px solid #79edcf33;border-radius:16px;color:#e5f5fa;min-height:46px}
+#homeRun[hidden]{display:none}
+#homeRun svg{flex:none;color:var(--mint);width:17px}
+#homeRun span{min-width:0;color:var(--muted)}
+.review{margin-top:16px;padding-bottom:4px}
+.review .note{margin:6px 0 12px}
+.review .run{grid-template-columns:1fr auto}
+.review .run:last-child,.runs .run:last-child{padding-bottom:14px}
+html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+.period{scroll-margin-top:12px}
 </style>
 </head>
 <body>
@@ -168,6 +178,7 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 </button>
 <div class="summary-scroll" id="summary"></div>
 <div class="dots" style="justify-content:center"><span id="d1" class="on"></span><span id="d2"></span></div>
+<button class="nextRun" id="homeRun" hidden onclick="goTab('auto')"></button>
 <div class="grid" id="tiles"></div>
 <div id="actions">
   <a id="report" class="tile" href="https://kjss5001-cloud.github.io/life-os-pwa/Folktale-01-Latest.pdf"><span>게임 개발 보고서</span><small>Folktale-01-Latest.pdf</small></a>
@@ -227,9 +238,12 @@ function icon(id){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="$
 for(const id of ['report','reels'])document.getElementById(id).insertAdjacentHTML('afterbegin',icon(id));
 const plainName=name=>name.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u,'');
 let DATA={},curTab='home';
-document.getElementById('tiles').innerHTML=TILES.map((t,i)=>
- t.href?`<a class="tile" href="${t.href}">${icon(["schedule","cleanup","money","health","job","shirt"][i])}${t.name.split(" ")[1]}<small>${t.desc}</small><span class="st">${t.st}</span></a>`
- :`<button class="tile" onclick="goTab('${t.view}')">${icon(["schedule","cleanup","money","health","job","shirt"][i])}${t.name.split(" ")[1]}<small>${t.desc}</small><span class="st">${t.st}</span></button>`).join('');
+document.getElementById('tiles').innerHTML=TILES.map((t,i)=>{
+  const id=['schedule','cleanup','money','health','job','shirt'][i];
+  const content=`${icon(id)}${plainName(t.name)}<small>${t.desc}</small><span class="st">${t.st}</span>`;
+  return i<2?`<button class="tile" onclick="goTab('${id}')">${content}</button>`
+    :`<a class="tile" href="${t.href}">${content}</a>`;
+}).join('');
 const TAB_HREF={};
 document.getElementById('tabs').innerHTML=TABS.map(t=>
  TAB_HREF[t.id]
@@ -287,7 +301,16 @@ function renderDetail(id,c){
   });
   update();
 }
-const refreshNext=()=>document.querySelector('.nextRun,.upcoming')?.refresh();
+const homeRun=document.getElementById('homeRun');
+homeRun.refresh=()=>{
+  const items=automationItems();
+  homeRun.hidden=!items?.length;
+  if(homeRun.hidden)return;
+  const next=nextRun(items);
+  homeRun.innerHTML=icon('auto')+'자동화 '+(next?
+    `<strong>${next.label}</strong><span>${escapeText(next.name)}</span>`:`<span>전체 ${items.length}개</span>`);
+};
+const refreshNext=()=>document.querySelectorAll('.nextRun,.upcoming').forEach(el=>el.refresh());
 setInterval(refreshNext,30000);
 document.addEventListener('visibilitychange',refreshNext);
 // Only fixed schedules have a predictable next run.
@@ -364,6 +387,17 @@ function renderRuns(c){
       g.rows.sort((a,b)=>a.time.localeCompare(b.time)).map(r=>
         `<div class="run"><div class="clock">${r.time||icon('auto')}</div><div><strong>${escapeText(r.name)}</strong><small>${[r.detail,r.desc].filter(Boolean).map(escapeText).join(' · ')}</small></div>${statusBadge(r.state)}</div>`
       ).join('')+'</details>').join('');
+  const review=items.filter(item=>item.state!=='정상').sort((a,b)=>Number(a.state==='미확인')-Number(b.state==='미확인'));
+  c.insertAdjacentHTML('beforeend',`<section class="card review">
+    <div class="taskHead">실행 상태 점검<b>${review.length}개</b></div>
+    <div class="note">${unknown?'미확인은 실행 상태 정보가 없는 항목이에요.':warn?'아래 항목의 실행 상태를 확인해 주세요.':'모든 자동화가 정상이에요.'}</div>
+    ${review.map(r=>`<div class="run"><div><strong>${escapeText(r.name)}</strong><small>${escapeText(r.when)}</small></div>${statusBadge(r.state)}</div>`).join('')}
+    </section>`);
+  for(const group of c.querySelectorAll('.runs')){
+    group.ontoggle=()=>{
+      if(group.open)group.querySelector('summary').scrollIntoView({block:'start'});
+    };
+  }
   const upcoming=c.querySelector('.upcoming');
   upcoming.refresh=()=>{
     upcoming.innerHTML=scheduledRuns(items,3).map(r=>
@@ -440,7 +474,7 @@ function show(){
 }
 fetch('data.json').then(r=>r.json()).then(d=>{
   if(d.life){const map={2:0,3:1,4:2,5:3};document.querySelectorAll('#tiles .tile .st').forEach((el,i)=>{if(map[i]!==undefined&&d.life[map[i]])el.textContent=d.life[map[i]].body;});}
-  DATA=d;if(sections[curTab]||curTab==="auto")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
+  DATA=d;homeRun.refresh();if(curTab!=="home")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
 
 }).catch(()=>{DATA.failed=true;if(sections[curTab]||curTab==="auto")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
 
@@ -500,16 +534,12 @@ const refreshGarden=(function garden(){
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const levels=[
     {period:7,green:.78,light:1.02,glow:0,name:'거품 쉼터',hint:'배를 쓰다듬어 봐요',
-      replies:{head:'쓰담쓰담… 눈이 감겨요',side:'간질간질, 몸이 기우뚱!',feet:'발끝만 살짝 꼼지락',belly:'두 손으로 배를 꼭 안았어요',water:'보글보글, 같이 떠 있을까요?'},
       praise:['잠깐 숨을 골라도 좋아요','작은 일 하나로 시작해 봐요','여기서 같이 쉬어요']},
-    {period:6,green:1,light:1.1,glow:.07,name:'새싹 숲',hint:'발을 톡 눌러 봐요',
-      replies:{head:'고개를 쏙! 저 좀 컸나요?',side:'앗, 간지러워서 폴짝!',feet:'양발로 힘차게 첨벙!',belly:'배에 힘을 주고 통통!',water:'새잎 따라 톡톡 뛰어요!'},
+    {period:6,green:1,light:1.1,glow:.07,name:'새싹 숲',hint:'뒷발을 톡 눌러 봐요',
       praise:['첫걸음을 뗐네요!','한 잎씩 자라고 있어요','오늘도 한 뼘 가까워졌어요']},
     {period:8,green:1.14,light:1.12,glow:.15,name:'물고기 길',hint:'물결을 톡 눌러 봐요',
-      replies:{head:'물속에서 고개를 쏙 내밀었어요!',side:'옆으로 휙, 물고기처럼!',feet:'물살을 가르며 슝!',belly:'잠수 끝! 배가 둥실 떠올라요',water:'물고기랑 잠수하고 왔어요!'},
       praise:['벌써 절반이나 해냈어요!','이제 물살을 탈 줄 아네요','지금 흐름이 참 좋아요']},
-    {period:6,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'해달과 춤춰 봐요',
-      replies:{head:'고개 숙여 인사할게요!',side:'왼쪽 오른쪽, 같이 춤춰요!',feet:'발끝으로 박자를 맞춰요!',belly:'두 손 모아 마음을 보낼게요',water:'별빛 아래 한 바퀴 빙그르르!'},
+    {period:6,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'옆구리를 간질여 봐요',
       praise:['덕분에 별꽃이 피었어요','오늘 해낸 일을 함께 축하해요!','여기까지 온 우리, 멋져요!']}
   ];
   let level=0,visible=false,timer,day,lastPraise;
@@ -740,32 +770,18 @@ const refreshGarden=(function garden(){
       0.9873,0.9654,0.9469,0.9295,0.9183,0.9057,0.8965,0.8884,0.8823,0.8759,0.8695,0.8627,
       0.8565,0.8494,0.8435,0.837,0.832,0.8277,0.8253,0.8229,0.8215,0.8187,0.8048,0.826],
   };
-  // Time (seconds) and pose index. Hold each gesture before relaxing.
-  const gestures={
-    side:[[0,0],[.38,1],[.72,5],[1.1,8],[1.45,5],[2.35,5],[2.8,1],[3.2,0]],
-    feet:[[0,0],[.4,2],[.8,4],[1.2,6],[1.65,4],[2.1,6],[2.6,2],[3,1],[3.4,0]],
-    head:[[0,0],[.5,1],[1,7],[2.35,7],[2.85,1],[3.35,0]],
-    belly:[[0,0],[.48,1],[.92,8],[2.55,8],[3,1],[3.45,0]],
-    water:[[0,0],[.38,1],[.68,2],[1,3],[1.38,4],[1.75,3],[2.12,4],[2.5,2],[2.9,1],[3.3,0]]
+  // Poses from the original sheets. Hold the closed eyes and clasped paws.
+  const actions={
+    head:{scene:'float',frames:[[0,0],[.32,1],[.63,2],[.93,3],[1.24,4],[1.52,5],[2.85,5],[3.22,4],[3.53,2],[4,0]]},
+    belly:{scene:'float',frames:[[0,6],[.48,7],[.83,8],[2.96,8],[3.42,7],[4,6]]},
+    side:{scene:'wave',frames:[[0,0],[.32,1],[.6,2],[.84,3],[1.17,4],[1.53,3],[1.9,6],[2.26,3],[2.62,4],[3,5],[3.36,7],[3.68,8],[4,0]]},
+    feet:{scene:'paddle'},water:{scene:'dive'}
   };
-  // Each row selects the poses for the same five touch regions.
-  const tracks=[
-    {head:[0,1,2,3,2,1,0],side:[0,4,6,4,6,4,0],feet:[0,7,8,7,8,7,0],belly:[0,1,4,5,4,1,0],water:[0,1,2,4,5,7,0]},
-    {head:[0,1,2,1,2,1,0],side:[0,5,7,5,7,5,0],feet:[0,1,6,1,6,1,0],belly:[0,8,1,8,1,8,0],water:[0,2,6,2,6,2,0]},
-    null,
-    {head:[0,7,8,8,7,1,0],side:[0,2,6,2,6,2,0],feet:[0,4,3,4,3,4,0],belly:[0,5,8,8,8,5,0],water:[0,1,3,6,3,1,0]}
-  ];
-  tracks[2]=gestures;
-  for(const stage of tracks){
-    if(stage===gestures)continue;
-    for(const part in stage)stage[part]=stage[part].map((n,i)=>[i*.52,n]);
-  }
-  function gesture(){return tracks[level][reaction]}
-  let greeting=0,entry=0,transition=1,spinStart=-10;
-  const weights=Array(9).fill(0);
-  weights[0]=1;
-  const offset={x:0,y:0,angle:0,kick:0};
-  let phase=0,current;
+  const captions={head:'쓰담쓰담… 눈이 감겨요',belly:'두 손으로 배를 꼭 안았어요',side:'간질간질! 손을 흔들어 봐요',feet:'발을 저어 슝!',water:'물속으로 퐁당, 한 바퀴 빙그르르!'};
+  const snapshot=document.createElement('canvas');
+  snapshot.width=512;snapshot.height=384;
+  const savedPose=snapshot.getContext('2d');
+  let greeting=0,origin,current,phase=0;
   function swimming(){
     // Frame 119 matches 4. Linger on the glide, then follow the original
     // dive and turn in sequence. Position and velocity wrap together.
@@ -787,73 +803,54 @@ const refreshGarden=(function garden(){
       y:220-46*cos(angle)+9*sin(2*angle)
     };
   }
-  function updateReaction(dt){
-    const age=clock-hello;
-    if(age>=4.8&&!greeting)return;
-    greeting=(entry+(1-entry)*ease(age/transition))*ease((4.8-age)/transition);
-    if(!greeting){
-      weights.fill(0);weights[0]=1;
-      offset.x=offset.y=offset.angle=offset.kick=0;
-      return;
-    }
-    // Follow the new pose from the actual visible mix, even during rapid taps.
-    const track=gesture();
-    const t=Math.max(0,age-transition*.54*(1-entry));
-    const end=track.findIndex(([time])=>time>t);
-    const [a,i]=end<0?track.at(-1):track[end-1];
-    const [b,j]=end<0?[a+1,i]:track[end];
-    const mix=ease((t-a)/(b-a)),follow=1-Math.exp(-dt*14);
-    for(let k=0;k<weights.length;k++){
-      const target=(k===i?1-mix:0)+(k===j?mix:0);
-      weights[k]+=(target-weights[k])*follow;
-    }
-    const strength=ease(t/.35)*(1-ease((t-1.7)/1.3));
-    const sway=sin(t*9)*strength,kick=sin(t*10)*strength;
-    let x=0,y=0,angle=0,leg=0;
-    switch(reaction){
-      case 'side': x=16*sway; angle=.14*sway; break;
-      case 'feet': leg=.32*kick; y=-13*Math.abs(kick); break;
-      case 'head': angle=-.19*strength; y=7*strength; break;
-      case 'belly': y=-16*sin(t*4)*strength; angle=.045*strength; break;
-    }
-    if(level===0){
-      angle+=.22*strength;y+=17*strength;x-=23*strength;
-    }else if(level===1){
-      y+=27-46*Math.abs(sin(PI*t/.78))*strength;
-      leg+=.16*kick;
-    }else if(level===2){
-      x+=85*sin(t*2.5)*strength;
-      angle+=.17*cos(t*2.5)*strength;
-    }else{
-      x+=62*sway;y+=25+19*cos(t*9)*strength;
-      angle+=.24*sway;
-    }
-    offset.x+=(x-offset.x)*follow;
-    offset.y+=(y-offset.y)*follow;
-    offset.angle+=(angle-offset.angle)*follow;
-    offset.kick+=(leg-offset.kick)*follow;
-  }
   function render(){
-    const still=motion.matches;
-    const g=still?Number(!msg.hidden):greeting;
-    const swim=swimming();
-    const arc=level===2?sin(PI*g):0;
-    const spin=level===3?2*PI*ease((clock-spinStart)/1.24):0;
-    const x=swim.x+(427+offset.x-swim.x)*g;
-    const y=swim.y+95*arc+((level===0?208:174)+(still?0:3*sin(clock*2.5))+offset.y-swim.y)*g;
-    const [hx,hy,fx,fy]=swimAxis(swim.scene,swim.n);
-    const tilt=(swim.roll||0)*(1-g)+(level===1||level===2?Math.atan2(fx-hx,fy-hy)*ease(g/.72):0);
-    const blend=ease((g-.55)/.35);
+    const still=motion.matches, swim=swimming();
+    const age=still?(msg.hidden?5:2):clock-hello;
+    const enter=ease(age/.62),leave=ease((age-3.96)/.84);
+    greeting=enter*(1-leave);
+    const t=Math.max(0,age-.26),power=ease(t/.72)*(1-ease((t-3.1)/1.12));
+    const speed=1+level*.07;
+    let {scene,frames}=actions[reaction];
+    let dx=0,dy=0,angle=0,n=0,next=0,mix=0;
+    if(greeting){
+      if(scene==='dive'&&(!clips.dive||clips.loading))scene='paddle';
+      if(frames){
+        const k=frames.findIndex(([time])=>time>t);
+        const [a,i]=k<0?frames.at(-1):frames[k-1];
+        const [b,j]=k<0?[a+1,i]:frames[k];
+        n=i;next=j;
+        // Brief dissolves between adjacent drawings keep eyes and paws sharp.
+        mix=ease((t-b)/Math.min(.16,b-a)+1);
+      }else if(scene==='dive'){
+        n=still?36:4+Math.min(115,Math.floor(116*ease(t/4)));
+      }else{
+        const stroke=t*4.4*speed;
+        n=Math.floor(stroke)%9;next=(n+1)%9;mix=ease(stroke%1);
+      }
+      switch(reaction){
+        case 'head': angle=-.31*power;dy=13*power;break;
+        case 'belly': angle=.34*power;dy=-12*cos(t*3.8)*power;break;
+        case 'side': angle=.17*sin(t*5*speed)*power;dx=32*sin(t*5*speed)*power;break;
+        case 'feet': dx=128*sin(PI*(t/2-.5))*power;dy=17*sin(t*6*speed)*power;angle=-.15*power;break;
+        case 'water': dx=99*sin(2*PI*ease(t/4))*power;dy=44*power;break;
+      }
+    }
+    // Start from the exact displayed frame, including interrupted gestures.
+    const start=origin||swim;
+    const x=swim.x+(start.x-swim.x)*(1-enter)+(427+dx-swim.x)*greeting;
+    const y=swim.y+(start.y-swim.y)*(1-enter)+(190+dy+4*sin(age*3)-swim.y)*greeting;
+    const incoming=ease((age-.13)/.2),outgoing=ease((age-4.32)/.22);
+    const blend=incoming*(1-outgoing);
     paint.clearRect(0,0,512,384);
     // Add weighted premultiplied pixels so overlapping fur stays opaque.
     let strongest=0;
-    function pose(scene,n,weight,angle,kick){
+    function pose(scene,n,weight,angle){
       if(weight<.001)return;
       const scale=sizes[scene][n];
       const cx=scene==='dive'?centers[2*n]:0,cy=scene==='dive'?centers[2*n+1]:0;
       if(weight>strongest){
         strongest=weight;
-        current={scene,n,scale,angle,kick,x,y,cx,cy};
+        current={scene,n,scale,angle,x,y,cx,cy};
       }
       paint.save();
       paint.globalCompositeOperation='lighter';
@@ -866,18 +863,30 @@ const refreshGarden=(function garden(){
       }else{
         const left=scene==='wave'?-torso[n]:-209;
         const sx=n%3*418,sy=Math.floor(n/3)*418;
-        if(Math.abs(kick)>.001){
-          paint.drawImage(clips[scene],sx,sy,418,299,left,-209,418,299);
-          paint.transform(1,0,kick,1,-90*kick,0);
-          paint.drawImage(clips[scene],sx,sy+299,418,119,left,90,418,119);
-        }else paint.drawImage(clips[scene],sx,sy,418,418,left,-209,418,418);
+        paint.drawImage(clips[scene],sx,sy,418,418,left,-209,418,418);
       }
       paint.restore();
     }
-    pose(swim.scene,swim.n,1-blend,tilt,0);
-    const response=level===0?'float':'wave';
-    if(still&&blend)pose(response,gesture()[2][1],1,0,0);
-    else if(blend)weights.forEach((w,n)=>pose(response,n,w*blend,offset.angle+spin,level?offset.kick:0));
+    if(incoming<1&&origin){
+      paint.save();paint.globalAlpha=1-incoming;paint.drawImage(snapshot,0,0);paint.restore();
+      strongest=1-incoming;current={...origin,x,y};
+    }
+    pose(swim.scene,swim.n,outgoing,swim.roll||0);
+    if(blend){
+      pose(scene,n,blend*(1-mix),angle);
+      pose(scene,next,blend*mix,angle);
+      if(reaction==='belly'){
+        paint.save();
+        paint.translate(245,214-16*power);
+        paint.globalAlpha=power;
+        const size=1+.12*sin(t*6);
+        paint.scale(size,size);
+        paint.fillStyle='#ff99ab';
+        paint.beginPath();paint.moveTo(0,15);
+        paint.bezierCurveTo(-36,-5,-10,-24,0,-10);
+        paint.bezierCurveTo(10,-24,36,-5,0,15);paint.fill();paint.restore();
+      }
+    }
     otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%)';
   }
   let lastOcean=-1;
@@ -887,7 +896,7 @@ const refreshGarden=(function garden(){
     if(dt>0){
       previous=now;
       clock+=dt;
-      updateReaction(dt);
+      greeting=ease((clock-hello)/.62)*ease((4.8-clock+hello)/.84);
       if(clock-hello>=4.8&&!clips.loading){
         phase=(phase+dt/levels[level].period)%1;
       }
@@ -905,7 +914,7 @@ const refreshGarden=(function garden(){
     previous=0;
     if(!ready)return;
     if(motion.matches || !visible || document.hidden)clearRipples();
-    if(motion.matches){hello=spinStart=-10;updateReaction(0);ocean(clock);render();return}
+    if(motion.matches){hello=-10;greeting=0;origin=null;ocean(clock);render();return}
     if(visible&&!document.hidden)frame=requestAnimationFrame(tick);
   }
   const clips={};
@@ -937,6 +946,7 @@ const refreshGarden=(function garden(){
       clips.dive=false;
     }finally{
       clips.loading=false;
+      if(motion.matches)render();
     }
   }
   prepare().catch(err=>console.error('정원 이미지 로드 실패',err));
@@ -958,7 +968,7 @@ const refreshGarden=(function garden(){
     $('pet-state').textContent=(level+1)+'단계 · '+stage.name;
     $('hint').textContent=stage.hint;
     if(old!==level){
-      phase=0;hello=spinStart=-10;updateReaction(0);clearTimeout(timer);
+      phase=0;hello=-10;greeting=0;origin=null;clearTimeout(timer);
       msg.hidden=true;clearRipples();
       if(ready){ocean(clock);render()}
     }
@@ -985,10 +995,10 @@ const refreshGarden=(function garden(){
     const py=(clientY-rect.top)*480/rect.height-current.y+192;
     if(px<0||px>=512||py<0||py>=384)return 'water';
     if(paint.getImageData(px,py,1,1).data[3]<32)return 'water';
-    const {scene,n,cx,cy,scale,angle,kick}=current;
+    const {scene,n,cx,cy,scale,angle}=current;
     const dxp=px-256,dyp=py-192;
     const y=(dyp*cos(angle)-dxp*sin(angle))/scale+cy;
-    const x=(dxp*cos(angle)+dyp*sin(angle))/scale+cx-kick*Math.max(0,y-90);
+    const x=(dxp*cos(angle)+dyp*sin(angle))/scale+cx;
     if(scene==='wave'){
       if(y>116)return 'feet';
       if(Math.abs(x)>98)return 'side';
@@ -1018,7 +1028,7 @@ const refreshGarden=(function garden(){
     msg.hidden=true;
     void msg.offsetWidth;
     msg.hidden=false;
-    msg.textContent=levels[level].replies[reaction];
+    msg.textContent=captions[reaction];
     const line=document.createElement('span');
     line.textContent=lastPraise;
     if(reaction==='water')msg.append(line);
@@ -1034,12 +1044,9 @@ const refreshGarden=(function garden(){
     const clientY=tap?.y??(pool.top+pool.height/2);
     refresh();
     message();
-    if(!greeting){
-      const turn=swimming().n;
-      transition=clips.dive&&turn>=36&&turn<=64?1.35:.85;
-    }
-    if(level===3&&clock-spinStart>=1.24)spinStart=clock+(greeting>.8?0:.88);
-    entry=greeting;
+    origin=current;
+    savedPose.clearRect(0,0,512,384);
+    savedPose.drawImage(otter,0,0);
     hello=clock;
     if(!ready)return;
     if(motion.matches){
