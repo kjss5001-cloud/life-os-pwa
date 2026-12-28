@@ -130,21 +130,37 @@ html:has(#pdf-view[open]),body:has(#pdf-view[open]){overflow:hidden;overscroll-b
 .detailLink{margin-bottom:10px}
 .detailLink:before{content:'›';float:right;color:var(--muted);font-size:19px}
 .taskHead,.period{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
-.interlude{margin-top:12px;padding:12px 14px}
-
-.interlude{--accent:#d6c2ff}
-.interlude h3{font-size:16px;margin:2px 0 5px}
-.interlude p{font-size:12px;line-height:1.6;color:var(--muted);margin:0;word-break:keep-all}
-.choices{display:flex;gap:5px;margin:10px 0}
-.choices button{flex:1;min-height:44px;border:1px solid var(--line);background:#ffffff06;border-radius:12px;font-size:13px;font-weight:600;color:#dfebfa;padding:4px 0}
-.choices button[aria-pressed=true]{color:#102035;background:var(--accent)}
-.choices i{display:block;margin:2px auto 5px;width:34px;height:9px;border-radius:8px}
-.scene{border-radius:14px;background:#09132188;padding:12px;font-size:13px;line-height:1.55;word-break:keep-all}
-.scene strong{display:block;font-size:15px;color:var(--accent);margin-bottom:8px}
-.scene dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:0}
-.scene dt{color:var(--muted);font-size:12px}
-.scene dd{margin:0}
-.scene p{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);color:var(--accent)}
+.interlude{--accent:#ffd499;padding:15px;margin-top:14px;word-break:keep-all}
+.interlude.cleanup{--accent:var(--mint)}
+.interlude h3{font-size:16px;margin:0}
+.interlude header span,.ticket small{color:var(--accent);font-size:12px;font-weight:600}
+.interlude a{text-decoration:none;color:inherit}
+.interlude .jump{display:flex;align-items:center;gap:7px;min-height:44px;font-size:13px;line-height:1.5}
+.jump:after{content:'›';margin-left:auto;color:var(--muted);font-size:18px}
+.jump svg{color:var(--accent);width:17px;flex:none}
+.ticket{background:linear-gradient(115deg,#392e28,#172335);padding:13px 14px 3px;border:1px solid #ffd49930;border-radius:15px;margin:12px 0 9px}
+.ticket strong{display:block;font-size:18px;margin-top:6px}
+.ticket p{font-size:14px;line-height:1.6;margin:7px 0 10px}
+.ticket .jump{border-top:1px dashed #ffffff30}
+.interlude footer{display:flex;gap:8px}
+.interlude footer button,.stamp{background:#ffffff09;color:white;border:1px solid var(--line);border-radius:13px;min-height:44px;font-size:13px}
+.interlude footer button{flex:1;font-weight:600}
+.interlude footer button:last-child,.stamp[aria-pressed=true]{background:var(--accent);color:#102035}
+.interlude footer svg{width:16px;margin-right:5px}
+.interlude [aria-pressed=true] svg{fill:currentColor}
+.tracks{display:flex;gap:5px;margin:12px 0}
+.tracks i{flex:1;height:5px;border-radius:4px;background:#ffffff17;transition:background .25s}
+.tracks .filled{background:var(--accent)}
+.errand{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:7px 0}
+.errand .jump{flex:1}
+.errand small{display:block;color:var(--accent);font-size:11px}
+.stamp{width:44px;flex:none}
+.stamp[aria-pressed=true] svg{fill:none}
+.stamp[aria-pressed=true]+a{color:var(--muted)}
+@media(prefers-reduced-motion:no-preference){
+  .ticket,.stamp[aria-pressed=true] svg{animation:deal .25s ease-out}
+  @keyframes deal{from{transform:translateY(4px) scale(.96);opacity:.45}}
+}
 .runs{margin-bottom:8px;padding:0 14px}
 .period{cursor:pointer;min-height:49px;gap:6px}
 .period::-webkit-details-marker{display:none}
@@ -264,20 +280,26 @@ const sections={
   schedule:[['date','데이트'],['travel','여행'],['outfit','코디','shirt']],
   cleanup:[['saved','저장 게시물'],['mail','메일'],['sites','사이트 탈퇴']]
 };
+// Summary fields and destination tab IDs differ in both spaces.
+const destinationTab={date:'date',travel:'travel',outfit:'fashion',saved:'posts',mail:'mail',sites:'withdraw'};
+const spaceFor=id=>TILES[id==='schedule'?0:1].href;
+const categoryHref=(id,key)=>spaceFor(id)+'?tab='+destinationTab[key];
 function renderDetail(id,c){
   const info=DATA[id],schedule=id==='schedule';
-  const space=TILES[schedule?0:1].href;
   const status=info?info.when:(DATA.failed?'현황을 불러오지 못했어요.':'불러오는 중…');
-  const header=`<div class="who"><span>${escapeText(status)}</span><a class="spaceLink" href="${space}">공간 열기 ›</a></div>`;
-  if(!info){c.innerHTML=header;return}
+  const header=`<div class="who"><span>${escapeText(status)}</span><a class="spaceLink" href="${spaceFor(id)}">공간 열기 ›</a></div>`;
   const links=sections[id].map(([key,title,symbol])=>{
-    const [main,...rest]=(info[key]||'정보 없음').split(/<br\s*\/?>/i);
-    return `<a class="tile detailLink" href="${space}?tab=${key}">${icon(symbol||key)}${title}<small>${escapeText(main)}</small><span class="st">${rest.map(escapeText).join('<br>')}</span></a>`;
+    const [main,...rest]=(info?.[key]||'').split(/<br\s*\/?>/i);
+    return `<a class="tile detailLink" href="${categoryHref(id,key)}">${icon(symbol||key)}${title}${main?`<small>${escapeText(main)}</small>`:''}${rest.length?`<span class="st">${rest.map(escapeText).join('<br>')}</span>`:''}</a>`;
   }).join('');
   const match=schedule?/데이트|코디|여행|항공|도쿄|숙소|일정/:/메일|탈퇴|사이트|게시물|보관함/;
   c.innerHTML=header+links+'<section class="card interlude"></section>';
   const panel=c.querySelector('.interlude');
-  mountScenes(panel,id);
+  panel.classList.add(id);
+  const activity=document.createElement('div');
+  panel.append(activity);
+  if(schedule)mountCourse(activity);
+  else mountCleanup(activity);
   const related=(automationItems()||[]).filter(item=>match.test(item.name));
   if(related.length){
     const button=document.createElement('button');
@@ -307,77 +329,90 @@ function dailyTasks(state){
   });
 }
 
-const scenes={
-  schedule:{
-    title:'두 도시, 한 팔레트',
-    hint:'색을 고르면 서울 데이트가 도쿄 여행으로 이어져요.',
-    labels:['데이트','여행','코디'],
-    items:[
-      ['노을',['#ffb68e','#ad4936','#382e37'],'한강에서 스미다강까지',
-       '망원시장에서 간식을 골라 망원한강공원에서 나란히 노을 보기',
-       '아사쿠사에서 스미다강을 따라 걸으며 물에 번지는 다리 불빛 담기',
-       '살구색 니트에 차콜 팬츠, 벽돌색 머플러',
-       '두 사진의 수평선을 맞춰 한 장의 강으로 이어 봐요.'],
-      ['이끼',['#b8db9d','#53684b','#f0e7cd'],'숲속의 작은 집',
-       '성북동 길상사 돌담길에서 서로 닮은 잎사귀 사진 찍기',
-       '야나카 골목에서 화분이 가장 많은 가게 찾기',
-       '아이보리 셔츠에 올리브 재킷, 연두색 양말',
-       '각자 찍은 초록을 모아 둘만의 색 이름을 지어 봐요.'],
-      ['잉크',['#a7caff','#34446a','#efece5'],'책 사이로 떠나는 여행',
-       '서촌 책방에서 표지만 보고 서로에게 책 한 권 골라 주기',
-       '진보초 헌책방 거리에서 같은 책의 일본어판 표지 찾아보기',
-       '하늘색 셔츠에 네이비 코트, 크림색 운동화',
-       '표지 두 장을 나란히 놓고 더 끌리는 쪽을 골라 봐요.'],
-      ['체리',['#ffadb9','#9b233c','#352d32'],'골목을 잇는 빨간 점',
-       '을지로 간판에서 빨간 글자를 하나씩 찾아 둘의 별명 만들기',
-       '시모키타자와 빈티지숍에서 같은 빨강의 소품 찾기',
-       '블랙 데님에 연분홍 니트, 체리색 가방',
-       '두 도시에서 가방을 같은 위치에 두고 사진을 찍어 봐요.']
-    ]
-  },
-  cleanup:{
-    title:'탈퇴 후 타임머신',
-    hint:'가상의 쇼핑 앱에서 탈퇴한 뒤, 어떤 기록이 아쉬울까요? 실제 계정은 바뀌지 않아요.',
-    labels:['메일','저장 게시물','탈퇴'],
-    items:[
-      ['하루 뒤',null,'배송 중인 선물의 주소가 틀렸다면?',
-       '주문 확인 메일에 주문번호와 판매자 연락처가 남아 있을 수 있어요.',
-       '상품 링크만으로는 내 주문 내역을 확인하기 어려워요.',
-       '비회원 주문 조회가 안 된다면 배송이 끝날 때까지 계정을 두는 편이 편해요.',
-       '정리하고 싶은 게 광고뿐이라면 수신 거부만으로 충분할 수 있어요.'],
-      ['한 달 뒤',null,'저장해 둔 조명이 다시 눈에 밟힌다면?',
-       '재입고 알림에 상품명이나 모델명이 남았을 수 있어요.',
-       '로그인이 필요한 컬렉션 링크는 탈퇴 후 열리지 않을 수 있어요.',
-       '공개 상품 주소와 모델명을 따로 남기면 계정 없이도 다시 찾기 쉬워요.',
-       '저장함을 옮길 때는 로그아웃한 창에서도 열리는 주소가 유용해요.'],
-      ['1년 뒤',null,'커피 머신이 고장 났는데 보증서가 없다면?',
-       '결제 메일에 구매일과 제품명이 모두 있는지에 따라 증빙 가치가 달라져요.',
-       '제품 사용법을 담은 게시물과 구매 영수증은 쓰임이 달라요.',
-       '탈퇴 뒤 영수증 재발급이 어렵다면 미리 받은 PDF가 도움이 돼요.',
-       '오래 쓸 물건은 쇼핑몰 이름보다 제품 모델명으로 영수증을 보관하면 찾기 쉬워요.']
-    ]
+const localFallback=new Map();
+function readPanel(key){
+  if(localFallback.has(key))return localFallback.get(key);
+  try{return JSON.parse(localStorage.getItem(key))}catch{return null}
+}
+function savePanel(key,value){
+  try{localStorage.setItem(key,JSON.stringify(value));localFallback.delete(key)}
+  catch{localFallback.set(key,value)}
+}
+const dayNumber=()=>Math.floor(Date.parse(seoulDay())/86400000);
+const courses=[
+  ['date','서울숲','초록을 찾아 걷는 오후','서울숲 산책 → 서울숲길 카페 → 서로 찍어 준 사진 한 장 고르기','걷기 편한 운동화와 데님'],
+  ['travel','도쿄 · 우에노','공원에서 시장까지','우에노 공원 → 시노바즈 연못 → 아메요코에서 간식 하나씩 고르기','크로스백과 가벼운 겉옷'],
+  ['date','서촌','서로의 취향을 고르는 날','통인시장 간식 → 서촌 독립서점 → 상대에게 어울리는 책 한 권 골라 주기','니트와 차분한 색 팬츠'],
+  ['travel','도쿄 · 아사쿠사','강 건너까지 한 컷','센소지 → 스미다강 산책로 → 스카이트리가 보이는 자리에서 사진 찍기','밝은 상의와 편한 스니커즈'],
+  ['date','한남동','전시 보고 한 줄 평','리움미술관 → 한강진역 근처 카페 → 기억에 남은 작품 맞혀 보기','검정 재킷에 포인트 컬러 하나'],
+  ['travel','도쿄 · 나카메구로','물길 따라 책방까지','메구로강 산책 → 다이칸야마 티사이트 → 여행 엽서에 오늘의 한 줄 쓰기','셔츠와 얇은 카디건'],
+  ['date','잠실','호수 한 바퀴, 디저트 반반','석촌호수 동호 → 송리단길 → 각자 고른 디저트 바꿔 먹기','바람막이와 와이드 팬츠'],
+  ['travel','도쿄 · 키치조지','골목 간식 탐험','이노카시라 공원 → 나나이바시 거리 → 처음 보는 간식 나눠 먹기','후디와 작은 숄더백']
+];
+function mountCourse(box){
+  const key='life-os.course',saved=readPanel(key);
+  let index=Number.isInteger(saved?.index)&&courses[saved.index]&&(saved.pinned||saved.day===seoulDay())
+    ?saved.index:dayNumber()%courses.length;
+  let pinned=!!saved?.pinned&&index===saved.index;
+  box.innerHTML=`<header><h3>오늘의 코스 뽑기</h3><span></span></header>
+    <div aria-live="polite"></div><footer><button>다른 코스 뽑기</button><button></button></footer>`;
+  const [draw,pin]=box.querySelectorAll('button');
+  function showCourse(){
+    const [tab,place,title,route,look]=courses[index];
+    const label=tab==='date'?'데이트':'여행';
+    box.querySelector('header span').textContent=pinned?'내일도 이 코스':'매일 새 추천';
+    box.querySelector('[aria-live]').innerHTML=`<div class="ticket">
+      <a style="display:block" href="${categoryHref('schedule',tab)}"><small>${label} · ${place} ›</small>
+      <strong>${title}</strong><p>${route}</p></a>
+      <a class="jump" href="${categoryHref('schedule','outfit')}">${icon('shirt')}코디 · ${look}</a></div>`;
+    draw.disabled=pinned;
+    draw.hidden=pinned;
+    pin.setAttribute('aria-pressed',String(pinned));
+    pin.innerHTML=icon('star')+(pinned?'고정 해제':'코스 고정');
   }
-};
-const sceneIndex={schedule:0,cleanup:0};
-function mountScenes(panel,id){
-  const {title,hint,labels,items}=scenes[id];
-  panel.innerHTML=`<h3>${title}</h3><p>${hint}</p>
-    <div class="choices" role="group" aria-label="${id==='schedule'?'색상':'탈퇴 후 시점'}">
-    ${items.map(([name,colors])=>`<button type="button">${colors?
-      `<i style="background:linear-gradient(90deg,${colors[0]} 40%,${colors[1]} 40% 75%,${colors[2]} 75%)"></i>`:''}${name}</button>`).join('')}
-    </div><div class="scene" aria-live="polite" aria-atomic="true"></div>`;
-  const choices=panel.querySelectorAll('.choices button');
-  function select(index){
-    sceneIndex[id]=index;
-    const [,colors,heading,...lines]=items[index];
-    if(colors)panel.style.setProperty('--accent',colors[0]);
-    choices.forEach((button,i)=>button.setAttribute('aria-pressed',String(index===i)));
-    panel.querySelector('.scene').innerHTML=`<strong>${heading}</strong><dl>
-      ${labels.map((label,i)=>`<dt>${label}</dt><dd>${lines[i]}</dd>`).join('')}
-      </dl><p>${lines[3]}</p>`;
+  function update(){
+    savePanel(key,{day:seoulDay(),index,pinned});
+    showCourse();
   }
-  choices.forEach((button,i)=>button.onclick=()=>select(i));
-  select(sceneIndex[id]);
+  draw.onclick=()=>{index=(index+1+Math.floor(Math.random()*(courses.length-1)))%courses.length;update()};
+  pin.onclick=()=>{pinned=!pinned;update()};
+  showCourse();
+}
+function mountCleanup(box){
+  const key='life-os.cleanup',saved=readPanel(key),day=seoulDay();
+  const done=new Set(saved?.day===day&&Array.isArray(saved.done)?saved.done:[]);
+  const tasks={
+    saved:['오래된 저장 글 3개 다시 보기','이번 주에 갈 맛집 하나 즐겨찾기','다시 해 볼 아이디어에 메모 남기기','저장한 놀거리 중 주말 후보 하나 고르기'],
+    mail:['답장할 메일 하나에 별표 달기','가장 오래된 미확인 메일 확인하기','이번 주 예약 메일 한 곳에 모으기','최근 메일에서 마감일 하나 확인하기'],
+    sites:['탈퇴 후보 한 곳의 최근 이용일 보기','남은 포인트가 있는지 한 곳 확인하기','후보 한 곳의 정기결제 여부 확인하기','계속 쓸 사이트 한 곳 골라두기']
+  };
+  box.innerHTML=`<header><h3>오늘의 정리 빙고</h3><span role="status"></span></header>
+    <div class="tracks" aria-hidden="true"></div>
+    ${sections.cleanup.map(([field,label])=>`<div class="errand">
+      <button class="stamp" aria-label="${label} 미션 완료" data-field="${field}"></button>
+      <a class="jump" href="${categoryHref('cleanup',field)}"><span><small>${label}</small>
+      ${tasks[field][dayNumber()%tasks[field].length]}</span></a></div>`).join('')}
+    <div class="note">공간에서 마친 뒤 왼쪽 칸을 눌러요. 매일 자정에 새로 시작해요.</div>`;
+  const stamps=[...box.querySelectorAll('.stamp')];
+  function refresh(){
+    let count=0;
+    for(const button of stamps){
+      const checked=done.has(button.dataset.field);
+      if(checked)count++;
+      button.setAttribute('aria-pressed',String(checked));
+      button.innerHTML=checked?icon('check'):icon('star');
+    }
+    box.querySelector('.tracks').innerHTML=stamps.map((_,i)=>`<i class="${i<count?'filled':''}"></i>`).join('');
+    box.querySelector('[role=status]').textContent=['0 / 3','첫 칸 완성 · 1 / 3','한 칸 남았어요 · 2 / 3','빙고! ★ · 3 / 3'][count];
+  }
+  for(const button of stamps)button.onclick=()=>{
+    if(day!==seoulDay()){mountCleanup(box);return}
+    const field=button.dataset.field;
+    if(!done.delete(field))done.add(field);
+    savePanel(key,{day,done:[...done]});
+    refresh();
+  };
+  refresh();
 }
 const homeRun=document.getElementById('homeRun');
 homeRun.refresh=()=>{
@@ -1228,6 +1263,7 @@ const refreshGarden=(function garden(){
   };
   window.addEventListener('storage',e=>{if(e.key==='life-os.daily'||!e.key){refresh()}});
   document.addEventListener('visibilitychange',()=>{
+    if(day!==today()&&sections[curTab])goTab(curTab);
     refresh();playback();
   });
   setInterval(()=>{if(day!==today()){refresh();if(sections[curTab])goTab(curTab)}},60000);
