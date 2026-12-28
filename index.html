@@ -61,10 +61,9 @@ h2{font-size:19px;margin:22px 0 12px}
 @media(min-width:601px){
   #sea{--sides:linear-gradient(90deg,transparent,#000 10% 90%,transparent);-webkit-mask-image:var(--sides);mask-image:var(--sides)}
 }
-#sea video,#reef,#otter{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#sea video{opacity:.58;mask-image:linear-gradient(90deg,black 8%,transparent 13% 82%,black 89%)}
-#otter{width:49.8829%;height:56.6667%;will-change:transform;filter:brightness(1.18) drop-shadow(0 7px 8px #04152755)}
-#sea video,#reef{filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
+#reef,#otter{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#otter{width:59.95316%;height:80%;will-change:transform;filter:brightness(1.18) drop-shadow(0 7px 8px #04152755)}
+#reef{filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
 #water:after{content:'';position:absolute;inset:auto 0 0;height:var(--growth);background:linear-gradient(90deg,#03e698,transparent 23% 77%,#03e698);mask-image:linear-gradient(transparent,black 65%);opacity:var(--glow,0);mix-blend-mode:screen;transition:height 1.3s,opacity 1s}
 .ripple{position:absolute;width:36%;aspect-ratio:2;border:1px solid #bbfffa;border-radius:50%;pointer-events:none;animation:ripple 1.35s ease-out both}
 @keyframes ripple{from{transform:translate(-50%,-50%) scale(.08)}to{transform:translate(-50%,-50%) scale(1.65);opacity:0}}
@@ -75,9 +74,9 @@ h2{font-size:19px;margin:22px 0 12px}
 #pet-state{left:17px;color:var(--mint);font-weight:650}
 #hint{right:17px;color:#c6daed}
 #pet-state,#hint,#pet-msg{z-index:1;pointer-events:none}
-#pet-msg{position:absolute;top:calc(50% - 5px);left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;background:#041729b8;border-radius:16px;padding:7px 14px;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 4px #000;animation:caption 4.8s both}
+#pet-msg{position:absolute;top:calc(73% + 5px);left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;background:transparent;padding:0;font-size:14px;line-height:20px;font-weight:650;text-align:center;text-shadow:0 1px 3px #001426,0 2px 6px #001426;animation:caption 4.8s both}
 #pet-msg span{display:block;font-weight:500;color:#bceeea;font-size:13px}
-@keyframes caption{0%,100%{opacity:0}5%,90%{opacity:1}}
+@keyframes caption{0%,100%{opacity:0}12%,88%{opacity:1}}
 .bubble{position:absolute;pointer-events:none;border:1px solid #bcffffaa;border-radius:50%;box-shadow:inset 1px 2px 3px #fff7;animation:rise 1.6s ease-out forwards}
 @keyframes rise{to{transform:translate(var(--drift),-130px);opacity:0}}
 .card,.tile,.summary-card{border-radius:20px;background:linear-gradient(125deg,#192b40,#112032);border:1px solid var(--line);box-shadow:0 8px 22px #01081226;padding:16px}
@@ -108,7 +107,7 @@ button,input,textarea,select{font-family:inherit;letter-spacing:inherit}
 button.tile{appearance:none}
 .tile:disabled{cursor:default;opacity:1;-webkit-text-fill-color:currentColor}
 @media(max-width:360px){h1{font-size:20px}#mood{padding:5px;font-size:11px}}
-@media(prefers-reduced-motion:reduce){#sea video,#water:after{transition:none}}
+@media(prefers-reduced-motion:reduce){#reef,#water:after{transition:none}}
 body:has(#pdf-view[open]){overflow:hidden}
 #pdf-view{margin:0;padding:0;border:0;width:100%;max-width:none;height:100dvh;max-height:none;background:#091321;color:white}
 #pdf-view[open]{display:flex;flex-direction:column}
@@ -125,7 +124,7 @@ body:has(#pdf-view[open]){overflow:hidden}
 </header>
 
 <button id="garden" aria-label="해달에게 인사하고 응원 듣기" aria-describedby="pet-state">
-  <span id="sea" aria-hidden="true"><span id="water"><canvas id="reef" width="854" height="480"></canvas><video id="sea-video" muted loop playsinline preload="auto" aria-hidden="true" src="garden2.mp4#t=0.001"></video></span><canvas id="otter" width="426" height="272"></canvas></span>
+  <span id="sea" aria-hidden="true"><span id="water"><canvas id="reef" width="854" height="480"></canvas></span><canvas id="otter" width="512" height="384"></canvas></span>
   <span id="pet-state">바다 정원</span><span id="hint">해달을 눌러 보세요</span>
   <span id="pet-msg" role="status" hidden></span>
 </button>
@@ -303,7 +302,7 @@ fetch('data.json').then(r=>r.json()).then(d=>{
 
 const refreshGarden=(function garden(){
   const $=id=>document.getElementById(id);
-  const garden=$('garden'), sea=$('sea'), video=$('sea-video'), msg=$('pet-msg');
+  const garden=$('garden'), sea=$('sea'), msg=$('pet-msg');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const levels=[
     {speed:.6,green:.78,light:1.02,glow:0,reply:'천천히 같이 시작해 볼까?'},
@@ -313,116 +312,112 @@ const refreshGarden=(function garden(){
   ];
   let level=0,visible=false,timer,day,lastPraise;
   const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
-  const otter=$('otter'), reef=$('reef');
-  let frame,previous,clock=0,ready=false,hello=-10;
-  let x=365,y=215,dir=1,leg;
-  const random=(a,b)=>a+Math.random()*(b-a);
-  const ease=t=>t*t*(3-2*t);
-  function route(){
-    leg={x,y,toX:dir>0?random(565,660):random(190,290),toY:random(135,338),
-      bend:random(-64,64),start:clock,duration:random(3.4,5.6)};
-  }
-  // Rebuild the empty water from unobstructed areas of the three source frames.
-  async function prepare(){
-    const [side,left,front]=await Promise.all(['0.25','1.75','3.25'].map(async time=>{
-      const img=new Image();
-      img.src='garden-'+time+'.webp';
-      await img.decode();
-      return img;
-    }));
-    const ctx=reef.getContext('2d',{willReadFrequently:true});
-    ctx.drawImage(left,0,0);
-    ctx.drawImage(left,278,0,40,480,278,0,240,480);
-    ctx.drawImage(front,518,0,336,480,518,0,336,480);
-    ctx.drawImage(side,240,350,285,130,240,350,285,130);
-    const water=ctx.getImageData(0,0,854,480).data;
-    // Keep source pixels, including fine whiskers, with a soft difference matte.
-    function sprite(img,sx,sy,w,h){
-      const tile=document.createElement('canvas');
-      tile.width=w;tile.height=h;
-      const c=tile.getContext('2d');
-      c.drawImage(img,-sx,-sy);
-      const pixels=c.getImageData(0,0,w,h),p=pixels.data;
-      for(let i=0;i<p.length;i+=4){
-        const u=sx+i/4%w,v=sy+Math.floor(i/4/w),j=4*(854*v+u);
-        const delta=Math.max(p[i]-water[j],water[j+2]-p[i+2]);
-        p[i+3]=(delta-9)*18;
-        if(img===front && v>378 && u<201)p[i+3]=0;
-      }
-      c.putImageData(pixels,0,0);
-      return tile;
+  const otter=$('otter'), paint=otter.getContext('2d'), water=$('reef').getContext('2d');
+  const sheets=[], reef=new Image();
+  // Original crop origins in garden2.mp4. Each sheet holds 4 × 3 consecutive frames.
+  const origins=[
+    112,17,115,16,119,14,123,13,126,12,130,10,133,9,137,7,140,6,143,4,147,3,151,2,
+    154,0,156,0,160,-2,163,-2,167,-3,171,-2,172,-1,177,2,180,6,182,9,185,12,187,15,
+    189,19,191,21,198,22,204,24,207,24,204,25,213,26,213,27,216,33,221,40,257,53,260,53,
+    263,53,243,56,249,60,251,61,238,68,240,70,240,73,239,76,240,79,239,78,236,90,237,90,
+    238,87,241,90,243,95,247,98,251,103,242,105,234,104,225,102,218,102,207,100,198,98,192,100,
+    183,106,176,111,169,117,161,122,154,127,144,132,136,137,126,144,121,149,116,156,112,162,108,165,
+    104,161,100,157,95,153,90,149,83,146,79,142,74,142,68,140,59,137,49,133,38,132,28,128,
+    19,125,10,120,2,117,-5,115,-16,109,-12,106,-7,105,-2,103,0,102,7,100,8,99,10,96,
+    10,95,11,92,13,90,4,87,12,83,12,80,15,76,19,73,34,68,45,65,52,63,58,60,
+    65,57,67,55,71,55,75,56,79,55,83,54,86,52,91,49,94,47,98,44,98,40,103,30,
+  ];
+  const {sin,cos,PI}=Math;
+  const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)};
+  let frame,previous,clock=0,phase=0,hello=-10,ready=false,lastPose=-1;
+  const dust=Array.from({length:46},()=>[Math.random()*854,Math.random()*480,Math.random()]);
+  function ocean(t){
+    // Offset adjacent scanlines together, keeping the roots of the kelp anchored.
+    const c=water;
+    for(let y=0;y<480;y+=2){
+      const drift=(1-y/480)*(6*sin(y*.014+t*.92)+3*sin(y*.031-t*1.34))+1.2*sin(t+y*.04);
+      c.drawImage(reef,9+drift,y,836,2,0,y,854,2);
     }
-    const swim=sprite(side,176,66,426,272),look=sprite(front,146,230,365,207);
-    const paint=otter.getContext('2d');
-    let pose,lastKick;
-    function draw(tile){
-      const kick=tile===look?0:Math.round(14*Math.sin(clock*5.5));
-      if(pose===tile && kick===lastKick)return;
-      lastKick=kick;
-      pose=tile;
-      paint.clearRect(0,0,426,272);
-      if(tile===look){
-        paint.drawImage(tile,30,32);
-        return;
-      }
-      // Paddle the hind feet and tail while preserving the original face.
-      for(let col=0;col<120;col+=2){
-        paint.drawImage(tile,col,0,2,272,col,Math.round(kick*(1-col/120)**2),2,272);
-      }
-      paint.drawImage(tile,120,0,306,272,120,0,306,272);
+    c.save();
+    c.globalCompositeOperation='screen';
+    // Diffuse sunlight fans out and fades with depth.
+    for(let i=0;i<6;i++){
+      const x=190+i*91+32*sin(.37*t+i*2.3), width=26+19*cos(i*4+t*.53);
+      c.save();
+      c.translate(x,0);
+      c.transform(1,0,-.24+.07*sin(i+t*.32),1,0,0);
+      const light=c.createLinearGradient(-width,0,width*2,0);
+      light.addColorStop(0,'transparent');
+      light.addColorStop(.5,'rgba(103,232,248,'+(.12+.045*sin(t*.68+i))+')');
+      light.addColorStop(1,'transparent');
+      c.fillStyle=light;
+      c.fillRect(-width,0,width*3,480);
+      c.restore();
     }
-    otter.setPose=face=>draw(face?look:swim);
-    ready=true;
-    route();
-    render();
-    playback();
+    for(const [x,y,z] of dust){
+      c.globalAlpha=.18+.16*sin(x+t*1.1);
+      c.fillStyle='#b5fcff';
+      c.beginPath();
+      c.arc(x+12*sin(y+t*.7),(y-t*(6+14*z)%480+480)%480,.65+z*1.8,0,2*PI);c.fill();
+    }
+    c.restore();
   }
   function render(){
-    const age=clock-hello, greeting=age<1.85;
-    const t=Math.min(1,(clock-leg.start)/leg.duration);
-    const turn=clock-leg.start-leg.duration;
-    const face=greeting||turn>0;
-    if(!greeting){
-      x=leg.x+(leg.toX-leg.x)*ease(t);
-      y=leg.y+(leg.toY-leg.y)*ease(t)+leg.bend*Math.sin(Math.PI*t);
-      if(turn>.46){dir*=-1;route()}
+    const age=clock-hello;
+    const greet=motion.matches?Number(!msg.hidden):ease(age/.56)*ease((4.8-age)/.55);
+    const n=motion.matches&&greet?80:Math.floor(phase)%120;
+    if(n!==lastPose){
+      paint.clearRect(0,0,512,384);
+      paint.drawImage(sheets[Math.floor(n/12)],n%4*512,Math.floor(n%12/4)*384,512,384,0,0,512,384);
+      lastPose=n;
     }
-    const wave=Math.sin(clock*3.6);
-    const nod=greeting?Math.sin(age*10)*Math.exp(-age*.85):0;
-    const angle=face?-18+nod*16:12+wave*4+(leg.toY-leg.y)*.055;
-    const lift=greeting?ease(Math.min(1,age/.36,(1.85-age)/.36)):0;
-    const scale=face ? .83-lift*.16+nod*.035 : .66+y*.00034;
-    const px=Math.max(170,Math.min(684,x));
-    const depth=Math.max(115,Math.min(365,y+wave*9));
-    const py=depth+(96-depth)*lift-nod*12;
-    otter.setPose(face);
-    otter.style.transform='translate('+((px-213)/426*100)+'%,'+((py-136)/272*100)+'%) scale('+(face?-scale:dir*scale)+','+scale+') rotate('+angle+'deg)';
+    // Keep the original stroke in source coordinates. Vary the whole orbit continuously.
+    const a=phase*PI/60;
+    const reach=88+40*sin(.37*a);
+    const depth=sin(.61*a+.4);
+    const scale=(.77+.085*depth+.055*cos(a-4))*(1-greet)+.63*greet;
+    const x=427+(origins[n*2]+256-390)*scale+reach*sin(a-.37)*(1-greet);
+    const swimY=219+(origins[n*2+1]+192-256)*scale+16*depth-12*sin(a+.4)
+      +8*sin(clock*2.1);
+    const y=(1-greet)*Math.min(swimY,425-181*scale)+greet*(155+.32*(swimY-219));
+    otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%) scale('+scale+')';
   }
   function tick(now){
-    const dt=previous?Math.min(.05,(now-previous)/1000):0;
-    previous=now;
-    const step=dt*(clock-hello<1.85?1:.8+.13*level);
-    if(clock-hello<1.85)leg.start+=step;
-    clock+=step;
-    render();
+    if(!previous)previous=now;
+    const dt=(now-previous)/1000;
+    if(dt>=1/32){
+      previous=now;
+      clock+=Math.min(dt,.1);
+      const a=phase*PI/60;
+      const dive=sin(a-.65), turn=cos(a-4.18);
+      const pause=clock-hello<4.3 ? .48*Math.max(0,turn)**8 : 0;
+      phase+=Math.min(dt,.075)*(15+5*levels[level].speed)*(1+.16*dive+.11*sin(a*.7)-pause);
+      ocean(clock);
+      render();
+    }
     frame=requestAnimationFrame(tick);
-  }
-  prepare().catch(err=>console.error('정원 이미지 로드 실패',err));
-  function updateSpeed(){
-    video.playbackRate=levels[level].speed;
   }
   function playback(){
     cancelAnimationFrame(frame);
     previous=0;
-    if(motion.matches && ready){hello=-10;render()}
-    if(!visible||document.hidden||motion.matches||!ready){
-      video.pause();
-      return;
-    }
-    frame=requestAnimationFrame(tick);
-    updateSpeed();
-    video.play().catch(()=>{});
+    if(!ready)return;
+    if(motion.matches){hello=-10;render();return}
+    if(visible&&!document.hidden)frame=requestAnimationFrame(tick);
   }
+  async function prepare(){
+    reef.src='reef.webp';
+    await reef.decode();
+    ocean(0);
+    await Promise.all(Array.from({length:10},(_,i)=>{
+      const img=sheets[i]=new Image();
+      img.src='swim-'+i+'.webp';
+      return img.decode();
+    }));
+    ready=true;
+    render();
+    playback();
+  }
+  prepare().catch(err=>console.error('정원 이미지 로드 실패',err));
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(garden);
   motion.addEventListener('change',playback);
   function refresh(){
@@ -435,7 +430,6 @@ const refreshGarden=(function garden(){
     const total=tasks.length?Math.round(100*completed.length/tasks.length):0;
     level=Math.min(3,Math.floor(total/25));
     const stage=levels[level];
-    updateSpeed();
     sea.style.setProperty('--growth',[24,37,54,78][level]+'%');
     for(const key of ['green','light','glow'])sea.style.setProperty('--'+key,stage[key]);
     $('pet-state').textContent='바다 정원 · '+['잔잔한 바다','새 잎이 났어요','푸른 물결','활짝 핀 정원'][level];
@@ -460,11 +454,10 @@ const refreshGarden=(function garden(){
     message();
     if(!ready)return;
     if(motion.matches){
-      otter.setPose(true);
-      otter.style.transform='translate(50%,-15%) scale(-.67,.67) rotate(-18deg)';
+      render();
       return;
     }
-    hello=clock;
+    hello=clock-Math.min(.56,clock-hello,Math.max(0,4.8-(clock-hello)));
     render();
     const rect=garden.getBoundingClientRect(),pet=otter.getBoundingClientRect();
     const x=pet.left+pet.width/2-rect.left;
