@@ -1015,8 +1015,8 @@ const refreshGarden=(function garden(){
       // Later frames lose the muzzle inside the WebP, even at canvas center.
       const out=source.swim.slice(0,sand?4:3).map(([id])=>id);
       const back=sand?[218,217,216,215]:[229,228,227,226,225,224];
-      // Skip the rectangular cutouts under the first level's turning pup.
-      const turn=sand?[239,238,237,236,226,225,224,223,222,221,220,219]:
+      // Use the intermediate side views with their lower silhouettes restored.
+      const turn=sand?[239,236,233,231,229,227,226,225,224,223,222,221,220,219]:
         [239,238,237,236,235,234,233,232,231,230];
       const roundTrip=ids=>[...ids,...ids.slice(0,-1).reverse()];
       const cycle=roundTrip(out);
@@ -1213,10 +1213,18 @@ const refreshGarden=(function garden(){
     // Spend extra display frames on large changes of pose, including cut seams.
     const [a,b]=axis(anchor),[c,d]=axis(next);
     const change=Math.min(1,Math.hypot(c-a,d-b)/160);
-    // Allow extra samples through the missing sand turn and dive entry.
+    // Allow extra samples through the dive entry.
     const gap=Math.abs(next[0]-anchor[0]);
-    if((level===0&&gap===10&&Math.max(next[0],anchor[0])===236)||
-       (level===2&&gap===13&&Math.max(next[0],anchor[0])===269))return 360;
+    if(level===2&&gap===13&&Math.max(next[0],anchor[0])===269)return 360;
+    if(level===0&&turning){
+      const id=Math.max(anchor[0],next[0]);
+      const duration=id>239?235:id===239?140:id>=227?190:id>=222?255:155;
+      return Math.max(duration,1000*distance/95);
+    }
+    if(level===1){
+      // Spread large pose changes over more display frames, even at rest.
+      return Math.max((turning?195:165)+change*145,1000*distance/245);
+    }
     const base=turning?[235,155,175,145][level]:cadence;
     return Math.max(base+change*100,1000*distance/[95,315,215,395][level]);
   }
@@ -1228,6 +1236,35 @@ const refreshGarden=(function garden(){
   const scratch=buffer.getContext('2d',{willReadFrequently:true});
   const output=scratch.createImageData(W,H);
   const samples=new Map(),fields=new Map();
+  // Signed distance in buffer pixels. Start at the subpixel alpha edge,
+  // then propagate distances in both directions through each silhouette.
+  function contour(data){
+    const dist=new Float32Array(W*H);
+    for(let i=0;i<dist.length;i++){
+      const alpha=data[4*i+3];
+      dist[i]=alpha===0||alpha===255?32:Math.abs(alpha/255-.5);
+    }
+    for(const step of [1,-1]){
+      for(let i=step>0?W+1:dist.length-W-2;i>W&&i<dist.length-W-1;i+=step){
+        const inside=data[4*i+3]>=128;
+        const x=i-step,y=i-step*W;
+        dist[i]=Math.min(dist[i],
+          inside!==(data[4*x+3]>=128) ? .5 : dist[x]+1,
+          inside!==(data[4*y+3]>=128) ? .5 : dist[y]+1,
+          Math.min(dist[y-1],dist[y+1])+Math.SQRT2);
+      }
+    }
+    for(let i=0;i<dist.length;i++)if(data[4*i+3]<128)dist[i]*=-1;
+    return dist;
+  }
+  // The source matte cuts a step out of the underside in these four
+  // poses. Continue the shaded belly behind the crop in canvas pixels.
+  const bellyArcs={
+    233:[2,-1,.995,-135,49,-132,58,-110,61,-85,61],
+    231:[2,-1,.992,-134,43,-126,53,-85,56,-56,55],
+    229:[2,-2,.983,-99,51,-84,66,-50,73,-23,78],
+    227:[0,-1,.99,-67,59,-59,74,-12,80,20,63]
+  };
   function pixels([id,flip]){
     const key=2*id+Number(flip);
     if(samples.has(key))return samples.get(key);
@@ -1235,8 +1272,30 @@ const refreshGarden=(function garden(){
     scratch.clearRect(0,0,W,H);
     scratch.save();
     scratch.translate(W/2,H/2);
+    const arc=level===0&&bellyArcs[id];
+    if(arc){
+      // Recenter and normalize the restored alpha area before registration.
+      const [dx,dy,size]=arc;
+      scratch.translate((flip?-dx:dx)*resolution,dy*resolution);
+      scratch.scale(size,size);
+    }
     scratch.scale((flip?-1:1)*pupScale*resolution,pupScale*resolution);
     scratch.drawImage(img,-cx,-cy,w,h);
+    if(arc){
+      const [,,,x,y,...curve]=arc;
+      scratch.scale(1/pupScale,1/pupScale);
+      scratch.globalCompositeOperation='destination-over';
+      const shade=scratch.createLinearGradient(0,y,0,curve[3]);
+      shade.addColorStop(0,'#251d1b');
+      shade.addColorStop(1,'#392b27');
+      scratch.fillStyle=shade;
+      scratch.beginPath();
+      scratch.moveTo(x,y);
+      scratch.bezierCurveTo(...curve);
+      scratch.lineTo(curve[4],y-22);
+      scratch.lineTo(x+20,y-22);
+      scratch.fill();
+    }
     scratch.restore();
     const data=scratch.getImageData(0,0,W,H).data;
     // Premultiply before resampling so transparent pixels cannot darken fur.
@@ -1254,6 +1313,7 @@ const refreshGarden=(function garden(){
       data[i]*=a;data[i+1]*=a;data[i+2]*=a;
     }
     const sample={key,data,grey,mass,mx:mx/mass,my:my/mass,left,right,top,bottom};
+    if(level===1)sample.contour=contour(data);
     if(samples.size>=8)samples.delete(samples.keys().next().value);
     samples.set(key,sample);
     return sample;
@@ -1349,7 +1409,7 @@ const refreshGarden=(function garden(){
   const turnFaces=[
     {197:[70,-42],218:[-102,10],219:[-100,12],220:[-96,18],221:[-92,22],
      222:[-78,32],223:[-48,38],224:[-22,35],225:[4,26],226:[32,10],
-     236:[70,-42],237:[70,-42],238:[70,-42],239:[70,-42]},
+     227:[65,-5],229:[80,-14],231:[84,-30],233:[75,-40],236:[70,-42],237:[70,-42],238:[70,-42],239:[70,-42]},
     {128:[98,-33],129:[101,-38],130:[103,-42],131:[108,-47],132:[104,-42],
      133:[104,-46],134:[94,-59],135:[75,-75],136:[45,-84],137:[3,-84],
      138:[-34,-79],139:[-62,-68],140:[-86,-48],141:[-98,-33],142:[-103,-12],
@@ -1414,6 +1474,15 @@ const refreshGarden=(function garden(){
     }
     // Include the glide between the two pivots, even on non-pivot frames.
     translateFace(next,t);
+    const singleEdge=level===1||(level===0&&turning);
+    if(level===0&&turning){
+      a.contour??=contour(src);
+      b.contour??=contour(dst);
+    }
+    const stabilize=turning||singleEdge;
+    // Keep fine features from showing through one another for a full
+    // third of the interval. Broaden the transition at occluding edges.
+    const detail=ease(Math.max(0,Math.min(1,(t-.43)/.14)));
     let mass=0,mx=0,my=0;
     out.fill(0);
     for(const tile of tiles){
@@ -1434,13 +1503,29 @@ const refreshGarden=(function garden(){
           const alpha=p*(1-t)+q*t;
           if(alpha<1)continue;
           const k=(y*W+x)*4;
-          const edge=ease(alpha/255);
-          out[k+3]=alpha+(255*ease(edge)-alpha)*contrast;
-          if(turning){
+          let weight=p<10||q<10?t:blend;
+          if(singleEdge){
+            // Move one boundary between the registered poses. A crossfade
+            // would leave two translucent paws wherever the masks disagree.
+            const da=lookup(a.contour,W,ax,ay),db=lookup(b.contour,W,bx,by);
+            const edge=da*(1-t)+db*t;
+            const coverage=255*Math.max(0,Math.min(1,.5+edge));
+            out[k+3]=alpha+(coverage-alpha)*Math.min(1,contrast*3);
+            if(!out[k+3])continue;
+            // Prefer interior fur over a displaced outline inside the body.
+            const ca=Math.max(0,Math.min(1,da/6));
+            const cb=Math.max(0,Math.min(1,db/6));
+            const interior=Math.min(ca,cb);
+            const wa=(1-t)*(.02+ca),wb=t*(.02+cb);
+            weight=interior*(level===0?blend:detail)+(1-interior)*wb/(wa+wb);
+          }else{
+            const edge=ease(alpha/255);
+            out[k+3]=alpha+(255*ease(edge)-alpha)*contrast;
+          }
+          if(stabilize){
             const opacity=out[k+3];
             mass+=opacity;mx+=opacity*x;my+=opacity*y;
           }
-          const weight=p<10||q<10?t:blend;
           const scale=255/(p*(1-weight)+q*weight);
           for(let c=0;c<3;c++)out[k+c]=(channel(src,i+c,fx,fy)*(1-weight)+channel(dst,j+c,gx,gy)*weight)*scale;
         }
@@ -1451,10 +1536,18 @@ const refreshGarden=(function garden(){
     // Preserve the source area and centroid through the warp. Keep travel
     // independent of the correction, including at mirrored clip boundaries.
     let scale=1,dx=0,dy=0;
-    if(turning&&mass){
-      scale=Math.sqrt(255*(a.mass*(1-t)+b.mass*t)/mass);
-      const adjust=(from,to,actual,mid)=>
-        (from*(1-t)+to*t-mid-(actual/mass-mid)*scale)/resolution;
+    if(stabilize&&mass){
+      if(turning)scale=Math.sqrt(255*(a.mass*(1-t)+b.mass*t)/mass);
+      if(singleEdge)scale=Math.max(.98,Math.min(1.02,scale));
+      // Hold the torso at the travel origin during the sand turn. Ease in
+      // and out from the exact centroids of the adjoining swim frames.
+      const hold=level===0&&turning;
+      const start=hold&&!turnIds.has(anchor[0])?1-ease(t):0;
+      const end=hold&&!turnIds.has(next[0])?ease(t):0;
+      const adjust=(from,to,actual,mid)=>{
+        const target=hold?(from-mid)*start+(to-mid)*end:from*(1-t)+to*t-mid;
+        return (target-(actual/mass-mid)*scale)/resolution;
+      };
       dx=adjust(a.mx,b.mx,mx,(W-1)/2);
       dy=adjust(a.my,b.my,my,(H-1)/2);
     }
