@@ -829,10 +829,18 @@ const refreshGarden=(function garden(){
   const garden=$('garden'), sea=$('sea'), msg=$('pet-msg');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const levels=[
-    {name:'모래 쉼터',hint:'머리를 살짝 쓰다듬어 봐요',words:{feet:'발끝에 모래가 사르르.',head:'살며시 눈이 감겨.',belly:'배가 간질간질해.'}},
-    {name:'새싹 숲',hint:'발을 톡 건드려 봐요',words:{feet:'발로 해초를 살살 밀어 볼까?',head:'잎사귀가 볼에 닿았어.',belly:'풀잎 사이로 쏙 숨을래.'}},
-    {name:'물고기 길',hint:'몸통을 가볍게 눌러 봐요',words:{feet:'물고기처럼 발을 파닥!',head:'저기, 친구가 보여.',belly:'간지러워서 거품이 뽀글뽀글.'}},
-    {name:'별꽃 정원',hint:'해달의 머리를 어루만져 봐요',words:{feet:'발끝에서 별빛이 흩어져.',head:'네 손길에 폭 기대고 싶어.',belly:'배를 감싸는 물결이 포근해.'}}
+    {name:'모래 쉼터',hint:'머리를 살짝 쓰다듬어 봐요',
+      messages:['오늘은 조금 쉬어가도 괜찮아요','천천히 가도 돼요','여기서 기다릴게요'],
+      words:{feet:'발끝에 모래가 사르르.',head:'살며시 눈이 감겨.',belly:'배가 간질간질해.'}},
+    {name:'새싹 숲',hint:'발을 톡 건드려 봐요',
+      messages:['조금씩 채워가고 있어요','좋은 흐름이에요','하나씩 해내고 있어요'],
+      words:{feet:'발로 해초를 살살 밀어 볼까?',head:'잎사귀가 볼에 닿았어.',belly:'풀잎 사이로 쏙 숨을래.'}},
+    {name:'물고기 길',hint:'몸통을 가볍게 눌러 봐요',
+      messages:['잘하고 있어요!','오늘 멋져요!','정원이 푸릇해졌어요'],
+      words:{feet:'물고기처럼 발을 파닥!',head:'저기, 친구가 보여.',belly:'간지러워서 거품이 뽀글뽀글.'}},
+    {name:'별꽃 정원',hint:'해달의 머리를 어루만져 봐요',
+      messages:['정말 잘했어요!','완벽한 하루예요!','해달이 신났어요!','우리 정원 활짝 피었어요!'],
+      words:{feet:'발끝에서 별빛이 흩어져.',head:'네 손길에 폭 기대고 싶어.',belly:'배를 감싸는 물결이 포근해.'}}
   ];
   // Each cut lists consecutive samples from its own take at 8 fps.
   // Keep the original filmed lead-ins and follow-through between reactions.
@@ -1600,7 +1608,12 @@ const refreshGarden=(function garden(){
         tap.shell=choice===0;
       }
       if(!tap.shell){
-        msg.textContent=gift?['','조개 고마워! 내 보물로 간직할게.','네가 준 조개에서 파도 소리가 나!'][choice]:stage.words[tap.part];
+        if(gift){
+          msg.textContent=['','조개 고마워! 내 보물로 간직할게.','네가 준 조개에서 파도 소리가 나!'][choice];
+        }else{
+          const pool=[stage.words[tap.part],...stage.messages];
+          msg.textContent=pool[Math.floor(Math.random()*pool.length)];
+        }
         msg.hidden=false;
       }
       timer=setTimeout(()=>{msg.hidden=true;if(motion.matches)draw([clips.idle[0][0],left,x,y])},3200);
