@@ -66,7 +66,6 @@ h2{font-size:19px;margin:22px 0 12px}
 #otter{width:59.95316%;height:80%;will-change:transform;filter:brightness(1.07) drop-shadow(0 7px 8px #04152755)}
 #reef{filter:saturate(var(--green,1)) brightness(var(--light,1));transition:filter 1s}
 #water:after{content:'';position:absolute;inset:auto 0 0;height:var(--growth);background:linear-gradient(90deg,#03e698,transparent 23% 77%,#03e698);mask-image:linear-gradient(transparent,black 65%);opacity:var(--glow,0);mix-blend-mode:screen;transition:height 1.3s,opacity 1s}
-#ripples{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
 @media(prefers-reduced-motion:reduce){
   #garden *{animation:none!important}
 }
@@ -218,8 +217,8 @@ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   <div><div class="sub" id="mood-time"></div><h1>Life OS</h1></div>
   <button id="mood" aria-live="polite" disabled>날씨 불러오는 중…</button>
 </header>
-<button id="garden" aria-label="해달과 놀기 · 물결 만들기" aria-describedby="pet-state">
-  <span id="sea" aria-hidden="true"><span id="water"><canvas id="reef" width="854" height="480"></canvas></span><span id="waiting-pup">🦦</span><canvas id="otter" width="512" height="384"></canvas><canvas id="ripples" width="854" height="480"></canvas></span>
+<button id="garden" aria-label="빈 곳을 눌러 해달 이동, 머리·몸통·발을 눌러 교감" aria-describedby="pet-state">
+  <span id="sea" aria-hidden="true"><span id="water"><canvas id="reef" width="854" height="480"></canvas></span><span id="waiting-pup">🦦</span><canvas id="otter" width="512" height="384"></canvas></span>
   <span id="pet-state">바다 정원</span><span id="hint">해달을 눌러 보세요</span>
   <span id="pet-msg" role="status" hidden></span>
 </button>
@@ -723,10 +722,10 @@ const refreshGarden=(function garden(){
   const garden=$('garden'), sea=$('sea'), msg=$('pet-msg');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const levels=[
-    {period:7,green:.78,light:1.02,glow:0,name:'모래 쉼터',hint:'배를 쓰다듬어 봐요'},
+    {period:7,green:.78,light:1.02,glow:0,name:'모래 쉼터',hint:'몸통을 톡 눌러 봐요'},
     {period:8,green:1,light:1.1,glow:.07,name:'새싹 숲',hint:'뒷발을 톡 눌러 봐요'},
-    {period:10,green:1.14,light:1.12,glow:.15,name:'물고기 길',hint:'물결을 톡 눌러 봐요'},
-    {period:8,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'옆구리를 간질여 봐요'}
+    {period:10,green:1.14,light:1.12,glow:.15,name:'물고기 길',hint:'머리를 쓰다듬어 봐요'},
+    {period:8,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'몸통을 톡 눌러 봐요'}
   ];
   let level=0,visible=false,timer,day;
   const today=seoulDay;
@@ -744,89 +743,7 @@ const refreshGarden=(function garden(){
   const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)};
   let frame,previous,clock=0,hello=-10,ready=false;
   const dust=Array.from({length:23},()=>[Math.random()*854,Math.random()*480,Math.random()]);
-  const ripples=$('ripples').getContext('2d'), splashes=[];
-  const shimmer=document.createElement('video');
-  const lightMap=document.createElement('canvas').getContext('2d');
-  lightMap.canvas.width=512;
-  lightMap.canvas.height=288;
-  const mask=lightMap.createRadialGradient(256,144,28,256,144,144);
-  mask.addColorStop(0,'black');
-  mask.addColorStop(1,'transparent');
-  shimmer.muted=true;
-  shimmer.playsInline=true;
-  shimmer.loop=true;
-  shimmer.preload='metadata';
-  shimmer.src='ripple.mp4';
-  function clearRipples(){
-    splashes.length=0;
-    shimmer.pause();
-    ripples.clearRect(0,0,854,480);
-  }
-  function drawRipples(t){
-    if(!splashes.length)return;
-    const c=ripples;
-    c.clearRect(0,0,854,480);
-    while(splashes.length && t-splashes[0].time>=2.1)splashes.shift();
-    if(!splashes.length){shimmer.pause();return}
-    const hasLight=shimmer.readyState>=2;
-    if(hasLight){
-      lightMap.globalCompositeOperation='copy';
-      lightMap.drawImage(shimmer,0,0,512,288);
-      lightMap.globalCompositeOperation='destination-in';
-      lightMap.save();
-      lightMap.translate(256,144);
-      lightMap.scale(512/288,1);
-      lightMap.translate(-256,-144);
-      lightMap.fillStyle=mask;
-      lightMap.fillRect(0,0,512,288);
-      lightMap.restore();
-    }
-    for(const {x,y,time} of splashes){
-      const age=t-time, fade=1-ease((age-.35)/1.75);
-      c.save();
-      c.translate(x,y);
-      if(hasLight){
-        const w=300+200*age;
-        c.globalAlpha=.12*fade*ease(age*5);
-        c.drawImage(lightMap.canvas,-w/2,-w*9/32,w,w*9/16);
-      }
-      c.scale(1,.56);
-      // A soft pool of refracted light follows the leading crest.
-      const reach=45+190*age;
-      const glow=c.createRadialGradient(0,0,0,0,0,reach);
-      glow.addColorStop(0,'#baffff99');
-      glow.addColorStop(.48,'#68e8f96b');
-      glow.addColorStop(1,'#38ccff00');
-      c.globalAlpha=fade*.28;
-      c.fillStyle=glow;
-      c.fillRect(-reach,-reach,2*reach,2*reach);
-      // Broken highlights vary along each crest as the wave spreads.
-      for(let i=0;i<3;i++){
-        const a=age-i*.19;
-        if(a<0)continue;
-        const r=10+190*a;
-        c.globalAlpha=fade*.285*(1-i*.23)*ease(a*12);
-        const glint=c.createLinearGradient(-r,0,r,0);
-        for(let j=0;j<=12;j++){
-          const k=.38+.32*sin(j*2.2+age*4+i);
-          glint.addColorStop(j/12,'rgba(181,255,251,'+k+')');
-        }
-        c.beginPath();
-        for(let j=0;j<=96;j++){
-          const angle=j*PI/48;
-          const d=r*(1+.023*sin(5*angle+3*a)+.012*cos(11*angle-4*a));
-          c.lineTo(d*cos(angle),d*sin(angle));
-        }
-        c.closePath();
-        c.strokeStyle=glint;
-        c.lineWidth=4;
-        c.stroke();
-      }
-      c.restore();
-    }
-  }
   function habitat(c,t){
-    const pulse=motion.matches?Number(!msg.hidden):greeting;
     function sprite(i,x,y,size,angle,flip=1,base=false){
       c.save();
       c.translate(x,y);
@@ -837,7 +754,7 @@ const refreshGarden=(function garden(){
     }
     for(const [plant,x,size] of gardens[level]){
       const side=x<427?1:-1;
-      sprite(plant,x,458,size,.08*sin(t*1.3+x)+side*.06*pulse,side,true);
+      sprite(plant,x,458,size,.08*sin(t*1.3+x),side,true);
     }
     if(level<2)return;
     for(let i=0;i<(level===2?4:7);i++){
@@ -849,14 +766,7 @@ const refreshGarden=(function garden(){
     for(let i=0;i<(level===2?14:23);i++){
       const y=490-(i*137+t*(27+i%6*5))%530;
       c.globalAlpha=.72*ease((490-y)/80)*ease(y/80);
-      sprite(7,90+i*197%685+13*sin(i*7+t*1.6),y,11+i%5*5+4*pulse,0);
-    }
-    c.globalAlpha=1;
-    for(const s of splashes){
-      const u=(t-s.time)/.95;
-      if(u>=1)continue;
-      c.globalAlpha=1-ease(u);
-      for(let j=-2;j<=2;j++)sprite(8,s.x+j*49*u,s.y-(135-16*Math.abs(j))*4*u*(1-u),23-8*u,j*.3);
+      sprite(7,90+i*197%685+13*sin(i*7+t*1.6),y,11+i%5*5,0);
     }
     c.globalAlpha=1;
   }
@@ -867,25 +777,6 @@ const refreshGarden=(function garden(){
     const driftAt=y=>(1-y/480)*(6*sin(y*.014+t*.92)+3*sin(y*.031-t*1.34))+1.2*sin(t+y*.04);
     for(let y=0;y<480;y+=2){
       c.drawImage(reef,9+driftAt(y),y,836,2,0,y,854,2);
-    }
-    // Displace only the water around the tap, fading out as the rings expand.
-    for(const splash of splashes){
-      if(t-splash.time>=1.7)continue;
-      const age=t-splash.time, {x,y}=splash;
-      const crest=10+190*age, radius=Math.min(255,crest+75);
-      const left=Math.max(0,x-radius), right=Math.min(854,x+radius);
-      for(let row=Math.max(0,y-Math.ceil(radius*.56));row<Math.min(480,y+radius*.56);row+=5){
-        const drift=driftAt(row);
-        for(let col=left;col<right;col+=5){
-          const dx=col-x,dy=row-y,r=Math.sqrt(dx*dx+(dy/.56)**2);
-          const phase=r-crest;
-          if(r>=radius || Math.abs(phase)>75)continue;
-          const shift=6*sin(phase*.095)*Math.exp(-phase*phase/1500)*(1-r/255);
-          if(Math.abs(shift)<.4)continue;
-          const sx=col+dx*shift/(r||1),sy=row+dy*shift/(r||1);
-          c.drawImage(reef,9+drift+sx*836/854,sy,5*836/854,5,col,row,5,5);
-        }
-      }
     }
     c.save();
     c.globalCompositeOperation='screen';
@@ -924,18 +815,32 @@ const refreshGarden=(function garden(){
   const reactions={
     head:['두 손으로 머리를 감싸요',[6,6,0,6]],
     belly:['배를 보이며 둥실둥실',[7,7,5,7]],
-    side:['간지러워서 데굴데굴',[8,7,8,0]],
-    feet:['뒷발로 하나, 둘!',[5,7,5,5]],
-    up:['빛을 따라 위로',[1,1,1,0]],
-    down:['아래로 쏙 잠수해요',[2,2,2,8]],
-    left:['왼쪽으로 헤엄쳐요',[3,3,3,8]],
-    right:['오른쪽으로 헤엄쳐요',[4,4,4,8]]
+    feet:['뒷발로 하나, 둘!',[5,7,5,5]]
   };
   const snapshot=document.createElement('canvas');
   snapshot.width=512;snapshot.height=384;
   const savedPose=snapshot.getContext('2d');
   let greeting=0,origin,current,phase=0,push=null;
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  let swim=null;
+  function heading(dx,dy){
+    return Math.abs(dx)>Math.abs(dy)?(dx<0?3:4):(dy<0?1:2);
+  }
+  function steer(targetX,targetY){
+    const x=clamp(targetX,202,652),y=clamp(targetY,182,291);
+    const dx=x-current.x,dy=y-current.y;
+    const n=heading(targetX-current.x,targetY-current.y);
+    const opposite=[0,2,1,4,3][n]===current.n;
+    const turn=opposite ? .27 : .12;
+    swim={from:current,x,y,n,turn,start:clock,
+      duration:Math.max(.36,Math.hypot(dx,dy)/275)};
+    origin=null;
+    hello=-10;
+    clearTimeout(timer);
+    msg.hidden=true;
+    $('hint').textContent='다른 곳을 누르면 방향을 바꿔요';
+    render();
+  }
   function render(){
     const still=motion.matches,age=still?(msg.hidden?4:1.45):clock-hello;
     const a=phase*2*PI, path=paths[level];
@@ -945,7 +850,18 @@ const refreshGarden=(function garden(){
     const exit=ease((age-2.88)/.16);
     const active=origin&&age<3.2;
     let x=homeX,y=homeY;
-    if(active){
+    let elapsed,progress,returning;
+    if(swim){
+      elapsed=still?swim.turn+swim.duration:clock-swim.start;
+      progress=ease((elapsed-swim.turn)/swim.duration);
+      returning=ease((elapsed-swim.turn-swim.duration-1.2)/1.65);
+      x=swim.from.x+(swim.x-swim.from.x)*progress+(homeX-swim.x)*returning;
+      y=swim.from.y+(swim.y-swim.from.y)*progress+(homeY-swim.y)*returning;
+      if(returning===1){
+        swim=null;
+        $('hint').textContent=levels[level].hint;
+      }
+    }else if(active){
       const kick=reaction==='feet'?16*sin(age*10):0;
       x+=(origin.x+push.x*travel-homeX)*(1-back);
       y+=(origin.y+push.y*travel+kick*ease(age*3)-homeY)*(1-back);
@@ -971,17 +887,30 @@ const refreshGarden=(function garden(){
       pose(order[i%order.length],weight*(1-mix),angle);
       pose(order[(i+1)%order.length],weight*mix,angle);
     }
-    if(active){
+    let pathWeight=active?exit:1;
+    if(swim){
+      const {from,n,turn}=swim;
+      const pivot=turn>.2;
+      const leave=ease(elapsed/.12);
+      const face=ease((elapsed-(pivot?turn-.12:0))/.12);
+      const back=ease(returning/.09);
+      pathWeight=ease((returning-.88)/.12);
+      pose(from.n,1-leave,from.angle);
+      pose(8,leave-face,0);
+      const tilt=still?0:.08*sin(elapsed*8);
+      pose(n,face*(1-back),tilt);
+      pose(heading(homeX-swim.x,homeY-swim.y),back-pathWeight,tilt);
+    }else if(active){
       const enter=ease(age/.18),turn=ease((age-.26)/.16);
       if(enter<1){
         paint.globalAlpha=1-enter;paint.drawImage(snapshot,0,0);paint.globalAlpha=1;
         best=1-enter;current={...origin,x,y};
       }
-      const tilt=(reaction==="side" ? .46 : reaction==="feet" ? .22 : .13)*sin(age*(4+level));
+      const tilt=(reaction==="feet" ? .22 : .13)*sin(age*(4+level));
       pose(8,enter*(1-turn),tilt);
       sequence(reactions[reaction][1],clamp((age-.42)*1.64,0,3.7),turn*(1-exit),tilt);
     }
-    sequence(path,phase*path.length,active?exit:1,.1*sin(2*a)+.045*sin(clock*3));
+    sequence(path,phase*path.length,pathWeight,.1*sin(2*a)+.045*sin(clock*3));
     otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%)';
   }
   let lastOcean=-1;
@@ -992,11 +921,10 @@ const refreshGarden=(function garden(){
       previous=now;
       clock+=dt;
       greeting=ease((clock-hello)/.46)*ease((3.2-clock+hello)/.65);
-      phase=(phase+dt*(1-.85*greeting)/levels[level].period)%1;
+      if(!swim)phase=(phase+dt*(1-.85*greeting)/levels[level].period)%1;
       if(clock-lastOcean>=1/32){
         lastOcean=clock;
         ocean(clock);
-        drawRipples(clock);
       }
       render();
     }
@@ -1006,31 +934,38 @@ const refreshGarden=(function garden(){
     cancelAnimationFrame(frame);
     previous=0;
     if(!ready)return;
-    if(!visible||document.hidden){
-      shimmer.pause();
-      return;
-    }
-    if(motion.matches)clearRipples();
-    else if(splashes.length)shimmer.play().catch(()=>{});
+    if(!visible||document.hidden)return;
     if(motion.matches){ocean(clock);render();return}
     frame=requestAnimationFrame(tick);
   }
   // Each layer can arrive independently, including after a level change.
   function showPup(){
     const available=pups[level]?.naturalWidth?level:pups.findIndex(img=>img?.naturalWidth);
-    if(available<0)return;
+    if(available<0||paint.isContextLost?.())return;
     pupLevel=available;
     ready=true;
     render();
     $('waiting-pup').hidden=true;
     playback();
   }
+  function loadPup(index,retry=false){
+    if(pups[index])return;
+    const img=pups[index]=new Image();
+    img.onload=showPup;
+    img.onerror=()=>{
+      pups[index]=null;
+      if(!ready){
+        const fallback=levels.findIndex((_,i)=>pups[i]===undefined);
+        if(fallback>=0)loadPup(fallback);
+      }
+      if(!retry)setTimeout(()=>{if(index===level)loadPup(index,true)},1500);
+    };
+    img.src='pup-'+(index+1)+'.webp'+(retry?'?retry=1':'');
+  }
+  otter.addEventListener('contextlost',()=>{$('waiting-pup').hidden=false;ready=false;playback()});
+  otter.addEventListener('contextrestored',showPup);
   function prepare(){
-    if(!pups[level]){
-      const img=pups[level]=new Image();
-      img.onload=showPup;
-      img.src='pup-'+(level+1)+'.webp';
-    }
+    loadPup(level);
     if(!reefs[level]){
       const img=reefs[level]=new Image();
       img.onload=()=>ocean(clock);
@@ -1042,7 +977,8 @@ const refreshGarden=(function garden(){
   life.onload=()=>ocean(clock);
   life.src='marine.webp';
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(garden);
-  motion.addEventListener('change',playback);
+  if(motion.addEventListener)motion.addEventListener('change',playback);
+  else motion.addListener(playback);
   function refresh(){
     day=today();
     const old=level;
@@ -1053,11 +989,11 @@ const refreshGarden=(function garden(){
     sea.style.setProperty('--growth',[24,37,54,78][level]+'%');
     for(const key of ['green','light','glow'])sea.style.setProperty('--'+key,stage[key]);
     $('pet-state').textContent=(level+1)+'단계 · '+stage.name;
-    $('hint').textContent=stage.hint;
+    if(!swim)$('hint').textContent=stage.hint;
     if(old!==level){
-      press=null;
+      press=null;swim=null;
       phase=0;hello=-10;greeting=0;origin=null;push=null;clearTimeout(timer);
-      msg.hidden=true;clearRipples();
+      msg.hidden=true;
     }
     if(old!==level||!pups[level])prepare();
   }
@@ -1066,11 +1002,11 @@ const refreshGarden=(function garden(){
     [-116,-28,98,32],[116,-28,-98,32],[83,-99,-69,70],
     [0,-99,0,109],[99,-79,-88,64],[109,-94,-92,66]];
   function hitPart(clientX,clientY){
-    if(!current)return 'water';
+    if(!current)return null;
     const rect=sea.getBoundingClientRect();
     const dx=(clientX-rect.left)*854/rect.width-current.x;
     const dy=(clientY-rect.top)*480/rect.height-current.y;
-    if(Math.abs(dx)>=256||Math.abs(dy)>=192||paint.getImageData(dx+256,dy+192,1,1).data[3]<32)return 'water';
+    if(Math.abs(dx)>=256||Math.abs(dy)>=192||paint.getImageData(dx+256,dy+192,1,1).data[3]<32)return null;
     const {n,angle,scale}=current;
     const x=(dx*cos(angle)+dy*sin(angle))/scale,y=(dy*cos(angle)-dx*sin(angle))/scale;
     let [hx,hy,fx,fy]=axes[n];
@@ -1079,9 +1015,9 @@ const refreshGarden=(function garden(){
     const along=((x-hx)*u+(y-hy)*v)/len;
     if(along<len*.34)return 'head';
     if(along>len*.79)return 'feet';
-    return Math.abs((x-hx)*v-(y-hy)*u)/len>55?'side':'belly';
+    return 'belly';
   }
-  let reaction='water',press;
+  let reaction,press;
   garden.onpointerdown=e=>{
     if(e.isPrimary)press={x:e.clientX,y:e.clientY,part:hitPart(e.clientX,e.clientY)};
   };
@@ -1095,43 +1031,33 @@ const refreshGarden=(function garden(){
     msg.hidden=false;
     msg.textContent=reactions[reaction][0];
     clearTimeout(timer);
-    timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches){ocean(clock);render()}},3200);
+    timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches)render()},3200);
   }
   garden.onclick=e=>{
-    const pool=sea.getBoundingClientRect();
-    const tap=e.detail===0?null:press||{x:e.clientX,y:e.clientY,part:hitPart(e.clientX,e.clientY)};
+    const tap=press||(e.detail?{x:e.clientX,y:e.clientY,part:hitPart(e.clientX,e.clientY)}:null);
     press=null;
-    reaction=tap?.part||'water';
-    const clientX=tap?.x??(pool.left+pool.width/2);
-    const clientY=tap?.y??(pool.top+pool.height/2);
-    refresh();
-    if(!ready)return;
-    const waterTap=reaction==='water';
-    const vx=(clientX-pool.left)*854/pool.width-current.x;
-    const vy=(clientY-pool.top)*480/pool.height-current.y;
-    if(waterTap)reaction=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
-    const hints={water:'머리를 쓰다듬어 봐요',head:'배를 톡 눌러 봐요',belly:'옆구리를 간질여 봐요',side:'뒷발을 톡 눌러 봐요',feet:'물결을 톡 눌러 봐요'};
-    $('hint').textContent=hints[waterTap?"water":reaction];
+    if(!ready||!tap)return;
+    const pool=sea.getBoundingClientRect();
+    const vx=(tap.x-pool.left)*854/pool.width-current.x;
+    const vy=(tap.y-pool.top)*480/pool.height-current.y;
+    if(!tap.part){
+      if(tap.x<pool.left||tap.x>pool.right||tap.y<pool.top||tap.y>pool.bottom)return;
+      steer(current.x+vx,current.y+vy);
+      return;
+    }
+    swim=null;
+    reaction=tap.part;
+    const hints={head:'몸통을 톡 눌러 봐요',belly:'뒷발을 톡 눌러 봐요',feet:'머리를 쓰다듬어 봐요'};
+    $('hint').textContent=hints[reaction];
     message();
     origin=current;
-    const force=waterTap?1:-85/Math.max(30,Math.hypot(vx,vy));
+    const force=-85/Math.max(30,Math.hypot(vx,vy));
     push={x:clamp(current.x+vx*force,202,652)-current.x,
           y:clamp(current.y+vy*force,182,291)-current.y};
     savedPose.clearRect(0,0,512,384);
     savedPose.drawImage(otter,0,0);
     hello=clock;
-    if(motion.matches){
-      ocean(clock);render();
-      return;
-    }
     render();
-    if(!waterTap)return;
-    if(splashes.length>=2)splashes.shift();
-    splashes.push({time:clock,
-      x:Math.round((clientX-pool.left)*854/pool.width),
-      y:Math.round((clientY-pool.top)*480/pool.height)});
-    shimmer.play().catch(()=>{}); // Keep procedural waves if playback is unavailable.
-    drawRipples(clock);
   };
   window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('life-os.')){dashboard();refresh()}});
   document.addEventListener('visibilitychange',()=>{
