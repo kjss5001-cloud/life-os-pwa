@@ -694,7 +694,7 @@ const refreshGarden=(function garden(){
   const garden=$('garden'), sea=$('sea'), msg=$('pet-msg');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const levels=[
-    {period:7,green:.78,light:1.02,glow:0,name:'거품 쉼터',hint:'배를 쓰다듬어 봐요'},
+    {period:7,green:.78,light:1.02,glow:0,name:'모래 쉼터',hint:'배를 쓰다듬어 봐요'},
     {period:8,green:1,light:1.1,glow:.07,name:'새싹 숲',hint:'뒷발을 톡 눌러 봐요'},
     {period:10,green:1.14,light:1.12,glow:.15,name:'물고기 길',hint:'물결을 톡 눌러 봐요'},
     {period:8,green:1.18,light:1.14,glow:.24,name:'별꽃 정원',hint:'옆구리를 간질여 봐요'}
@@ -702,20 +702,13 @@ const refreshGarden=(function garden(){
   let level=0,visible=false,timer,day;
   const today=seoulDay;
   const otter=$('otter'), paint=otter.getContext('2d'), water=$('reef').getContext('2d');
-  const sheets=[], reef=new Image();
-  // Alpha centroids relative to the center of each 512 × 384 swim cell.
-  // Anchor the path to the animal, independent of jumps in the source crops.
-  const centers=[
-    3,18,4,17,4,18,4,17,5,17,5,17,6,17,6,17,6,17,7,17,7,17,6,17,
-    7,17,8,16,8,17,9,15,8,15,7,14,10,12,8,9,8,6,8,4,8,2,10,0,
-    11,-2,14,-4,11,-4,11,-6,12,-6,20,-6,15,-6,20,-6,21,-11,21,-16,-10,-26,-9,-23,
-    -9,-20,12,-20,8,-21,8,-19,23,-19,23,-18,25,-18,28,-18,28,-17,30,-12,33,-19,32,-15,
-    30,-6,26,-4,23,-5,16,-4,9,-2,13,2,16,10,18,19,18,25,22,33,24,39,23,42,
-    24,40,23,39,22,36,21,34,20,31,21,27,20,23,20,17,16,12,10,5,4,-1,-2,-4,
-    -7,-2,-13,1,-18,3,-23,5,-25,6,-31,7,-35,5,-39,4,-39,4,-38,5,-36,2,-35,2,
-    -33,1,-30,2,-27,1,-22,-1,-11,0,-14,0,-16,-1,-18,-2,-16,-3,-20,-3,-18,-4,-17,-2,
-    -14,-3,-11,-1,-9,-1,4,1,1,3,6,5,9,7,12,8,3,10,-1,11,-2,11,-2,11,
-    -3,12,0,12,1,11,2,8,2,8,3,7,4,7,4,8,5,8,5,8,4,6,4,9,
+  const reefs=[],pups=[],life=new Image();
+  // Plant index, root x and height, from the marine sheet.
+  const gardens=[
+    [[0,82,121],[0,785,96]],
+    [[1,66,310],[0,152,145],[1,776,277],[0,699,121]],
+    [[2,82,205],[0,163,121],[1,808,293],[2,734,151]],
+    [[1,44,285],[3,116,213],[3,732,161],[3,808,267]]
   ];
   const {sin,cos,PI}=Math;
   const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)};
@@ -803,63 +796,43 @@ const refreshGarden=(function garden(){
     }
   }
   function habitat(c,t){
-    c.save();
-    c.globalAlpha=.72;
     const pulse=motion.matches?Number(!msg.hidden):greeting;
-    if(level===0){
-      for(let i=0;i<18;i++){
-        const x=(i%2?630:125)+95*sin(i*7+t),y=480-(i*137+t*27)%480;
-        const r=6+i%5*3+4*pulse;
-        c.lineWidth=2;c.strokeStyle='#acefff61';c.fillStyle='#92eaff12';
-        c.beginPath();c.arc(x,y,r,0,2*PI);c.fill();c.stroke();
-        c.strokeStyle='#eaffffbd';c.beginPath();c.arc(x,y,r*.74,3.6,4.6);c.stroke();
-      }
-    }else if(level===1){
-      for(const side of [-1,1]){
-        c.save();c.translate(427+side*245,433);c.scale(-side,1);
-        c.rotate(.08*sin(t*1.6+side));
-        c.strokeStyle='#58c69e';c.lineWidth=4;
-        c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-36,-92,9,-185);c.stroke();
-        for(let i=0;i<7;i++){
-          const dir=i%2?1:-1;
-          c.fillStyle=i%2?'#80eab7':'#3ab79b';
-          c.beginPath();c.ellipse(-16+dir*21+i*i*.46,-48-23*i,30,10,-dir*(.62+.18*pulse),0,2*PI);c.fill();
-        }
-        c.restore();
-      }
-    }else if(level===2){
-      for(let i=0;i<4;i++){
-        const dir=i<2?1:-1, x=(t*49+1030-i*79)%1030-88;
-        c.save();c.translate(dir>0?x:854-x,(dir>0?110:338)+29*sin(t*2+i*4));
-        c.scale(dir*(.65+i%3*.18),.82);
-        c.fillStyle=dir>0?'#73dedc':'#ffbc80';
-        c.beginPath();c.ellipse(0,0,25,11,0,0,2*PI);c.fill();
-        const tail=-38+4*sin(10*t+i);
-        c.beginPath();c.moveTo(-18,0);c.lineTo(tail,-12);c.lineTo(tail,12);c.fill();
-        c.fillStyle='#103455';c.beginPath();c.arc(13,-2,3,0,2*PI);c.fill();c.restore();
-      }
-    }else{
-      for(let i=0;i<12;i++){
-        c.save();c.translate((i%2?664:78)+i%6*23,318+60*sin(i*4));
-        c.rotate(.24*sin(t+i));c.fillStyle=i%3?'#ff93ba':'#a89aff';
-        for(let j=0;j<5;j++){
-          c.rotate(2*PI/5);c.beginPath();c.ellipse(0,-15,8,14,0,0,2*PI);c.fill();
-        }
-        c.fillStyle='#ffe999';c.beginPath();c.arc(0,0,8,0,2*PI);c.fill();c.restore();
-      }
-      c.fillStyle='#fff2ad';
-      for(let i=0;i<32;i++){
-        const x=88+i*137%680,y=400-(i*87+20*t)%350,r=(6+7*pulse)*(1+.6*sin(i+t*3));
-        c.beginPath();c.moveTo(x,y-r);c.quadraticCurveTo(x,y,x+r*.7,y);
-        c.quadraticCurveTo(x,y,x,y+r);c.quadraticCurveTo(x,y,x-r*.7,y);
-        c.quadraticCurveTo(x,y,x,y-r);c.fill();
-      }
+    function sprite(i,x,y,size,angle,flip=1,base=false){
+      c.save();
+      c.translate(x,y);
+      c.rotate(angle);
+      c.scale(flip,1);
+      c.drawImage(life,i%3*320,Math.floor(i/3)*320,320,320,-size/2,base?-size:-size/2,size,size);
+      c.restore();
     }
-    c.restore();
+    for(const [plant,x,size] of gardens[level]){
+      const side=x<427?1:-1;
+      sprite(plant,x,458,size,.08*sin(t*1.3+x)+side*.06*pulse,side,true);
+    }
+    if(level<2)return;
+    for(let i=0;i<(level===2?4:7);i++){
+      const dir=i%4<2?1:-1;
+      const x=(t*(42+level*6+8*(i>>1))+1090+490*(i>>1)-i*83)%1090-118;
+      sprite(4+(i+level)%3,dir>0?x:854-x,(dir>0?112:338)+25*sin(t*1.5+i*4)+i*5,
+        54+(i%3)*11,.12*sin(t*3+i),dir*(1+.05*sin(5*t+i)));
+    }
+    for(let i=0;i<(level===2?14:23);i++){
+      const y=490-(i*137+t*(27+i%6*5))%530;
+      c.globalAlpha=.72*ease((490-y)/80)*ease(y/80);
+      sprite(7,90+i*197%685+13*sin(i*7+t*1.6),y,11+i%5*5+4*pulse,0);
+    }
+    c.globalAlpha=1;
+    for(const s of splashes){
+      const u=(t-s.time)/.95;
+      if(u>=1)continue;
+      c.globalAlpha=1-ease(u);
+      for(let j=-2;j<=2;j++)sprite(8,s.x+j*49*u,s.y-(135-16*Math.abs(j))*4*u*(1-u),23-8*u,j*.3);
+    }
+    c.globalAlpha=1;
   }
   function ocean(t){
     // Offset adjacent scanlines together, keeping the roots of the kelp anchored.
-    const c=water;
+    const c=water, reef=reefs[level];
     const driftAt=y=>(1-y/480)*(6*sin(y*.014+t*.92)+3*sin(y*.031-t*1.34))+1.2*sin(t+y*.04);
     for(let y=0;y<480;y+=2){
       c.drawImage(reef,9+driftAt(y),y,836,2,0,y,854,2);
@@ -908,176 +881,76 @@ const refreshGarden=(function garden(){
     c.restore();
     habitat(c,t);
   }
-  // Each new sheet has nine 418px cells. Register the wave by the torso
-  // so the head can tilt without the feet sliding sideways.
-  const torso=[230,207,195,224,204,201,225,207,200];
-  // sqrt(35000 / sum(alpha / 255)) per source cell. Recompute if sheets change.
-  // Equal visible area across poses, including foreshortened dive frames.
-  const sizes={
-    rest:[.7743,.7778,.7749,.7723,.7658,.7724,.7689,.7588,.7408],
-    float:[.7526,.7445,.7324,.7348,.7385,.7338,.7238,.7385,.7328],
-    paddle:[0.9491,0.9495,0.9433,0.9542,0.9553,0.9473,0.9568,0.946,0.9397],
-    wave:[0.7563,0.7594,0.7437,0.7427,0.745,0.761,0.742,0.7592,0.7592],
-    dive:[0.8301,0.8293,0.8288,0.8279,0.8272,0.8259,0.8249,0.8234,0.8224,0.8205,0.8189,0.8177,
-      0.8166,0.8147,0.813,0.8108,0.8092,0.8068,0.8031,0.7985,0.7931,0.7879,0.7832,0.7782,
-      0.775,0.7742,0.7747,0.7753,0.7769,0.7786,0.781,0.7826,0.7846,0.7867,0.7862,0.7879,
-      0.7889,0.7923,0.7938,0.7954,0.8025,0.8091,0.8142,0.8202,0.8244,0.83,0.8357,0.8426,
-      0.8467,0.8505,0.8543,0.858,0.8574,0.8621,0.8694,0.8803,0.8869,0.8926,0.8948,0.8956,
-      0.8938,0.8964,0.8987,0.9011,0.9008,0.9039,0.9064,0.9117,0.9155,0.9214,0.928,0.9353,
-      0.9423,0.9499,0.9576,0.969,0.9793,0.9925,1.0066,1.0224,1.0356,1.0505,1.0667,1.0848,
-      1.1017,1.1151,1.1288,1.1376,1.1396,1.1339,1.1209,1.1021,1.0832,1.058,1.0332,1.0088,
-      0.9873,0.9654,0.9469,0.9295,0.9183,0.9057,0.8965,0.8884,0.8823,0.8759,0.8695,0.8627,
-      0.8565,0.8494,0.8435,0.837,0.832,0.8277,0.8253,0.8229,0.8215,0.8187,0.8048,0.826],
+  // Rows in each sheet: rest/up/down, left/right/kick, head/belly/turn.
+  // Normalized visible area per cell, then a small growth factor per stage.
+  const sizes=[[0.7327,0.7969,0.6494,0.8527,0.8249,0.6143,0.6984,0.6538,0.7031],[0.7263,0.8162,0.6687,0.9401,0.9142,0.6302,0.6873,0.6844,0.7711],[0.6912,0.832,0.636,0.8728,0.8443,0.5865,0.6357,0.6794,0.6617],[0.7239,0.8044,0.6616,0.8706,0.8489,0.6269,0.6663,0.6762,0.6896]];
+  const paths=[
+    [0,0,7,7,0,1,0,6],
+    [4,4,1,0,3,3,2,8],
+    [4,2,2,3,3,1,1,4],
+    [0,4,2,8,0,3,1,7]
+  ];
+  const reactions={
+    head:['두 손으로 머리를 감싸요',[6,6,0,6]],
+    belly:['배를 보이며 둥실둥실',[7,7,5,7]],
+    side:['간지러워서 데굴데굴',[8,7,8,0]],
+    feet:['뒷발로 하나, 둘!',[5,7,5,5]],
+    up:['빛을 따라 위로',[1,1,1,0]],
+    down:['아래로 쏙 잠수해요',[2,2,2,8]],
+    left:['왼쪽으로 헤엄쳐요',[3,3,3,8]],
+    right:['오른쪽으로 헤엄쳐요',[4,4,4,8]]
   };
-  // Each beat owns its caption, pose sequence and motion. Repeat taps
-  // rotate within that body part, independent of the garden background.
-  const beats={
-    head:[
-      ['볼을 감싸고 쌔근쌔근','rest',[3,0,1,2,2,2,1,0,3],'sleep'],
-      ['쓰담쓰담, 눈이 스르르','float',[0,1,2,3,4,5,5,4,3,2,1,0],'sleep'],
-      ['두 눈을 가리고… 까꿍!','rest',[3,5,4,4,5,5,3,3],'peek']
-    ],
-    belly:[
-      ['두 손을 배 위에 포개요','float',[5,6,7,8,8,8,7,6,5],'hug'],
-      ['두 팔을 활짝, 쭈욱!','rest',[6,7,8,8,8,7,6],'stretch']
-    ],
-    side:[
-      ['간질간질, 손을 살랑','wave',[0,1,2,3,4,5,4,3,2,1,0],'wave'],
-      ['가렸다가 살짝 빼꼼','rest',[3,5,4,4,5,5,5,3],'peek'],
-      ['양팔을 펴고 둥실둥실','rest',[6,7,8,8,8,8,7,6],'rock']
-    ],
-    feet:[
-      ['한 번, 두 번 발차기','paddle',2,'kick'],
-      ['물살을 밀고 슈웅','paddle',1,'glide']
-    ],
-    water:[
-      ['물속으로 한 바퀴','dive',1,'dive'],
-      ['물결 따라 미끄러져요','paddle',1,'glide'],
-      ['물 위에서 손인사','wave',[0,1,2,3,4,3,4,3,2,1,0],'wave']
-    ]
-  };
-  const turns={};
-  let beat=beats.water[0];
-  function chooseBeat(part){
-    const available=beats[part].filter(([,scene])=>clips[scene]&&(scene!=='dive'||!clips.loading));
-    if(!available.length)return beats[part][0];
-    const i=turns[part]||0;
-    turns[part]=i+1;
-    return available[i%available.length];
-  }
-  function gesture(u){
-    const [,scene,order,action]=beat;
-    const a=PI*u,power=sin(a),sway=sin(2*a);
-    let dx=0,dy=0,angle=0;
-    switch(action){
-      case 'sleep':angle=-.12*power;dy=10*power;break;
-      case 'peek':angle=.12*sway;dy=9*sway;break;
-      case 'hug':dy=-9*power;angle=.08*power;break;
-      case 'stretch':dy=-18*power;angle=.09*power;break;
-      case 'rock':dx=32*sway;angle=.16*sway;break;
-      case 'wave':dx=12*sway;angle=.07*sway;break;
-      case 'kick':dx=92*(u-.5)-9*sin(4*a);dy=7*sin(4*a);break;
-      case 'glide':dx=154*(u-.5);dy=-17*power;angle=-.1*sway;break;
-      case 'dive':dx=64*sway;dy=44*power;break;
-    }
-    const f=scene==='dive'?4+115*u:scene==='paddle'?9*order*u:(order.length-1)*u;
-    const i=Math.floor(f);
-    const cell=j=>scene==='dive'?Math.min(119,j):scene==='paddle'?j%9:order[Math.min(j,order.length-1)];
-    return {scene,n:cell(i),next:cell(i+1),mix:ease(f-i),dx,dy,angle};
-  }
   const snapshot=document.createElement('canvas');
   snapshot.width=512;snapshot.height=384;
   const savedPose=snapshot.getContext('2d');
   let greeting=0,origin,current,phase=0,push=null;
-  // Interpolate across the full frame interval, including the loop boundary.
-  function cycle(scene,f,order){
-    const i=Math.floor(f),count=order?.length||9;
-    return {scene,n:order?order[i]:i,next:order?order[(i+1)%count]:(i+1)%count,
-      mix:ease(f-i)};
-  }
-  function swimming(){
-    // Frame 119 matches 4. Linger on the glide, then follow the original
-    // dive and turn in sequence. Position and velocity wrap together.
-    const a=phase*2*PI;
-    if(level===0)return {...cycle('float',phase*16,[0,1,2,3,4,5,6,7,8,7,6,5,4,3,2,1]),x:427+46*sin(a),y:235+13*cos(2*a),roll:.12*sin(a)};
-    if(level===1){
-      const stroke=(phase*2)%1;
-      return {...cycle('paddle',stroke*9),x:401-89*cos(a)+48*(ease(stroke*3)-stroke),
-        y:234+40*sin(a)-22*sin(2*a),roll:-.13*cos(a)};
-    }
-    if(level===3)return {...cycle('wave',phase*12,[0,1,2,3,4,6,4,3,2,1,5,8]),
-      x:427+124*sin(a),y:224+39*sin(2*a),roll:.22*sin(2*a)};
-    const t=phase-.3*sin(a)/(2*PI);
-    const angle=2*PI*t-.2;
-    return {
-      scene:clips.dive?'dive':'paddle',
-      n:clips.dive?4+Math.floor(t*116):Math.floor(phase*36)%9,
-      next:clips.dive?4+(Math.floor(t*116)+1)%116:(Math.floor(phase*36)+1)%9,
-      mix:clips.dive?t*116%1:ease(phase*36%1),
-      x:427+120*sin(angle)-18*sin(2*angle),
-      y:220-46*cos(angle)+9*sin(2*angle)
-    };
-  }
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   function render(){
-    const still=motion.matches, swim=swimming();
-    const age=still?(msg.hidden?4:1.6):clock-hello;
-    const enter=ease(age/.46),leave=ease((age-2.55)/.65);
-    greeting=enter*(1-leave);
-    const u=still&&beat[3]==='peek' ? .68 : Math.max(0,Math.min(1,(age-.27)/2.44));
-    const {scene,n,next,mix,dx,dy,angle}=gesture(u);
-    const start=origin||swim;
-    let x=swim.x+(start.x-swim.x)*(1-enter);
-    let y=swim.y+(start.y-swim.y)*(1-enter);
-    if(push&&!still&&age<5){
-      // Ease away from the contact point, then drift back onto the swim path.
-      const drift=(1-Math.exp(-5*age))*(1-ease((age-.65)/4.35));
-      const targetX=start.x+push.x*drift+dx*.28*greeting;
-      const targetY=start.y+push.y*drift+dy*.35*greeting;
-      const follow=ease((age-1.5)/3.5);
-      x=targetX+(swim.x-targetX)*follow;
-      y=targetY+(swim.y-targetY)*follow;
-    }else{
-      x+=(Math.min(565,Math.max(289,start.x))+dx-swim.x)*greeting;
-      y+=(181+dy-swim.y)*greeting;
+    const still=motion.matches,age=still?(msg.hidden?4:1.45):clock-hello;
+    const a=phase*2*PI, path=paths[level];
+    const homeX=427+[45,108,158,145][level]*sin(a);
+    const homeY=233+[13,42,50,50][level]*[cos(2*a),cos(a),-cos(a),sin(2*a)][level];
+    const travel=ease(age/1.65),back=ease((age-2.1)/1.1);
+    const exit=ease((age-2.88)/.16);
+    const active=origin&&age<3.2;
+    let x=homeX,y=homeY;
+    if(active){
+      const kick=reaction==='feet'?16*sin(age*10):0;
+      x+=(origin.x+push.x*travel-homeX)*(1-back);
+      y+=(origin.y+push.y*travel+kick*ease(age*3)-homeY)*(1-back);
     }
-    const incoming=ease(age/.28),outgoing=ease((age-2.77)/.36);
-    const blend=incoming*(1-outgoing);
+    x=clamp(x,202,652);y=clamp(y,182,291);
     paint.clearRect(0,0,512,384);
-    // Add weighted premultiplied pixels so overlapping fur stays opaque.
-    let strongest=0;
-    function pose(scene,n,weight,angle){
-      if(weight<.001)return;
-      const scale=sizes[scene][n];
-      const cx=scene==='dive'?centers[2*n]:0,cy=scene==='dive'?centers[2*n+1]:0;
-      if(weight>strongest){
-        strongest=weight;
-        current={scene,n,scale,angle,x,y,cx,cy};
-      }
+    let best=0;
+    function pose(n,weight,angle){
+      if(weight<=0)return;
+      const scale=sizes[level][n]*[.89,.96,1,1.05][level];
+      if(weight>best){current={x,y,n,angle,scale};best=weight}
       paint.save();
       paint.globalCompositeOperation='lighter';
       paint.globalAlpha=weight;
       paint.translate(256,192);
       paint.rotate(angle);
       paint.scale(scale,scale);
-      if(scene==='dive'){
-        paint.drawImage(sheets[Math.floor(n/12)],n%4*512,Math.floor(n%12/4)*384,512,384,-256-cx,-192-cy,512,384);
-      }else{
-        const left=scene==='wave'?-torso[n]:-209;
-        const sx=n%3*418,sy=Math.floor(n/3)*418;
-        paint.drawImage(clips[scene],sx,sy,418,418,left,-209,418,418);
-      }
+      paint.drawImage(pups[level],n%3*416,Math.floor(n/3)*416,416,416,-208,-208,416,416);
       paint.restore();
     }
-    if(incoming<1&&origin){
-      paint.save();paint.globalAlpha=1-incoming;paint.drawImage(snapshot,0,0);paint.restore();
-      strongest=1-incoming;current={...origin,x,y};
+    function sequence(order,f,weight,angle){
+      const i=Math.floor(f),mix=ease((f-i-.88)/ .12);
+      pose(order[i%order.length],weight*(1-mix),angle);
+      pose(order[(i+1)%order.length],weight*mix,angle);
     }
-    pose(swim.scene,swim.n,outgoing*(1-(swim.mix||0)),swim.roll||0);
-    if(swim.mix)pose(swim.scene,swim.next,outgoing*swim.mix,swim.roll||0);
-    if(blend){
-      pose(scene,n,blend*(1-mix),angle);
-      pose(scene,next,blend*mix,angle);
+    if(active){
+      const enter=ease(age/.18),turn=ease((age-.26)/.16);
+      if(enter<1){
+        paint.globalAlpha=1-enter;paint.drawImage(snapshot,0,0);paint.globalAlpha=1;
+        best=1-enter;current={...origin,x,y};
+      }
+      const tilt=(reaction==="side" ? .46 : reaction==="feet" ? .22 : .13)*sin(age*(4+level));
+      pose(8,enter*(1-turn),tilt);
+      sequence(reactions[reaction][1],clamp((age-.42)*1.64,0,3.7),turn*(1-exit),tilt);
     }
+    sequence(path,phase*path.length,active?exit:1,.1*sin(2*a)+.045*sin(clock*3));
     otter.style.transform='translate('+((x-256)/512*100)+'%,'+((y-192)/384*100)+'%)';
   }
   let lastOcean=-1;
@@ -1088,9 +961,7 @@ const refreshGarden=(function garden(){
       previous=now;
       clock+=dt;
       greeting=ease((clock-hello)/.46)*ease((3.2-clock+hello)/.65);
-      if(!clips.loading||level!==2){
-        phase=(phase+dt*(1-.85*greeting)/levels[level].period)%1;
-      }
+      phase=(phase+dt*(1-.85*greeting)/levels[level].period)%1;
       if(clock-lastOcean>=1/32){
         lastOcean=clock;
         ocean(clock);
@@ -1110,41 +981,20 @@ const refreshGarden=(function garden(){
     }
     if(motion.matches)clearRipples();
     else if(splashes.length)shimmer.play().catch(()=>{});
-    if(motion.matches){hello=-10;greeting=0;origin=null;push=null;ocean(clock);render();return}
+    if(motion.matches){ocean(clock);render();return}
     frame=requestAnimationFrame(tick);
   }
-  const clips={};
-  async function loadClip(name){
-    const img=new Image();
-    img.src='otter-'+name+'.webp';
-    await img.decode();
-    clips[name]=img;
-  }
-  async function loadSheet(i){
-    const img=sheets[i]=new Image();
-    img.src='swim-'+i+'.webp';
-    await img.decode();
-  }
   async function prepare(){
-    reef.src='reef.webp';
-    // Show the exact starting pose while the remaining sheets decode.
-    loadClip('rest').catch(()=>{});
-    const first=loadSheet(0).then(()=>{clips.dive=true}).catch(()=>{clips.dive=false});
-    await Promise.all([reef.decode(),loadClip('wave'),loadClip('float'),loadClip('paddle'),first]);
-    ocean(0);
-    clips.loading=!!clips.dive;
-    ready=true;
-    render();
-    playback();
-    if(!clips.dive)return;
-    try{
-      await Promise.all(Array.from({length:9},(_,i)=>loadSheet(i+1)));
-    }catch{
-      clips.dive=false;
-    }finally{
-      clips.loading=false;
-      if(motion.matches)render();
+    const assets=[life];
+    life.src='marine.webp';
+    for(let i=0;i<levels.length;i++){
+      reefs[i]=new Image();pups[i]=new Image();
+      reefs[i].src='sea-'+(i+1)+'.webp';
+      pups[i].src='pup-'+(i+1)+'.webp';
+      assets.push(reefs[i],pups[i]);
     }
+    await Promise.all(assets.map(img=>img.decode()));
+    ready=true;ocean(clock);render();playback();
   }
   prepare().catch(err=>console.error('정원 이미지 로드 실패',err));
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback()}).observe(garden);
@@ -1161,51 +1011,31 @@ const refreshGarden=(function garden(){
     $('pet-state').textContent=(level+1)+'단계 · '+stage.name;
     $('hint').textContent=stage.hint;
     if(old!==level){
-      for(const key in turns)delete turns[key];
+      press=null;
       phase=0;hello=-10;greeting=0;origin=null;push=null;clearTimeout(timer);
       msg.hidden=true;clearRipples();
       if(ready){ocean(clock);render()}
     }
   }
-  // Head and hind feet in quarter-size dive frames, sampled every five frames.
-  const diveAxis=[
-    [83,40,30,68],[83,40,30,68],[83,40,30,68],[83,40,30,68],
-    [86,37,31,68],[89,36,35,66],[92,43,37,66],[87,47,35,54],
-    [89,61,36,32],[82,67,52,21],[69,72,68,16],[53,73,77,22],
-    [45,69,94,37],[44,56,96,49],[42,45,93,54],[41,44,79,64],
-    [44,43,65,63],[56,43,62,64],[66,44,52,64],[70,43,47,64],
-    [79,43,40,62],[82,42,35,64],[85,41,33,67],[83,37,32,68]
-  ];
-  function swimAxis(scene,n){
-    if(scene==='rest'||scene==='float')return [84,30,39,66];
-    if(scene!=='dive')return [88,39,36,58];
-    const i=Math.floor(n/5),next=diveAxis[i+1]||diveAxis[i];
-    return diveAxis[i].map((v,j)=>v+(next[j]-v)*(n%5)/5);
-  }
+  // Head and hind paw centers in the cropped 416px cells, relative to center.
+  const axes=[[0,-102,0,111],[14,-112,-20,92],[-103,118,92,-85],
+    [-116,-28,98,32],[116,-28,-98,32],[83,-99,-69,70],
+    [0,-99,0,109],[99,-79,-88,64],[109,-94,-92,66]];
   function hitPart(clientX,clientY){
     if(!current)return 'water';
     const rect=sea.getBoundingClientRect();
-    const px=(clientX-rect.left)*854/rect.width-current.x+256;
-    const py=(clientY-rect.top)*480/rect.height-current.y+192;
-    if(px<0||px>=512||py<0||py>=384)return 'water';
-    if(paint.getImageData(px,py,1,1).data[3]<32)return 'water';
-    const {scene,n,cx,cy,scale,angle}=current;
-    const dxp=px-256,dyp=py-192;
-    const y=(dyp*cos(angle)-dxp*sin(angle))/scale+cy;
-    const x=(dxp*cos(angle)+dyp*sin(angle))/scale+cx;
-    if(scene==='wave'){
-      if(y>116)return 'feet';
-      if(Math.abs(x)>98)return 'side';
-      if(y<-12)return 'head';
-      return Math.abs(x)>45?'side':'belly';
-    }
-    const [hx,hy,fx,fy]=swimAxis(scene,n);
-    const dx=fx-hx,dy=fy-hy,len=Math.hypot(dx,dy);
-    const u=x/4+64-hx,v=y/4+48-hy;
-    const along=(u*dx+v*dy)/len;
-    if(Math.hypot(u,v)<Math.min(22,len*.46))return 'head';
-    if(along>len*.82)return 'feet';
-    return Math.abs(u*dy-v*dx)/len>9?'side':'belly';
+    const dx=(clientX-rect.left)*854/rect.width-current.x;
+    const dy=(clientY-rect.top)*480/rect.height-current.y;
+    if(Math.abs(dx)>=256||Math.abs(dy)>=192||paint.getImageData(dx+256,dy+192,1,1).data[3]<32)return 'water';
+    const {n,angle,scale}=current;
+    const x=(dx*cos(angle)+dy*sin(angle))/scale,y=(dy*cos(angle)-dx*sin(angle))/scale;
+    let [hx,hy,fx,fy]=axes[n];
+    if((level===0&&n===8)||(level===2&&n===5)){hx=-hx;fx=-fx}
+    const u=fx-hx,v=fy-hy,len=Math.hypot(u,v);
+    const along=((x-hx)*u+(y-hy)*v)/len;
+    if(along<len*.34)return 'head';
+    if(along>len*.79)return 'feet';
+    return Math.abs((x-hx)*v-(y-hy)*u)/len>55?'side':'belly';
   }
   let reaction='water',press;
   garden.onpointerdown=e=>{
@@ -1219,7 +1049,7 @@ const refreshGarden=(function garden(){
     msg.hidden=true;
     void msg.offsetWidth;
     msg.hidden=false;
-    msg.textContent=beat[0];
+    msg.textContent=reactions[reaction][0];
     clearTimeout(timer);
     timer=setTimeout(()=>{msg.hidden=true;if(ready && motion.matches){ocean(clock);render()}},3200);
   }
@@ -1232,21 +1062,17 @@ const refreshGarden=(function garden(){
     const clientY=tap?.y??(pool.top+pool.height/2);
     refresh();
     if(!ready)return;
-    beat=chooseBeat(reaction);
+    const waterTap=reaction==='water';
+    const vx=(clientX-pool.left)*854/pool.width-current.x;
+    const vy=(clientY-pool.top)*480/pool.height-current.y;
+    if(waterTap)reaction=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
     const hints={water:'머리를 쓰다듬어 봐요',head:'배를 톡 눌러 봐요',belly:'옆구리를 간질여 봐요',side:'뒷발을 톡 눌러 봐요',feet:'물결을 톡 눌러 봐요'};
-    $('hint').textContent=hints[reaction];
+    $('hint').textContent=hints[waterTap?"water":reaction];
     message();
     origin=current;
-    push=null;
-    if(tap&&current&&!motion.matches){
-      const vx=current.x-(clientX-pool.left)*854/pool.width;
-      const vy=current.y-(clientY-pool.top)*480/pool.height;
-      const distance=Math.hypot(vx,vy);
-      const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-      const force=(distance<160?150:115)/Math.max(1,distance);
-      push={x:clamp(distance<6?0:vx*force,242-current.x,612-current.x),
-            y:clamp(distance<6?-48:vy*force,161-current.y,272-current.y)};
-    }
+    const force=waterTap?1:-85/Math.max(30,Math.hypot(vx,vy));
+    push={x:clamp(current.x+vx*force,202,652)-current.x,
+          y:clamp(current.y+vy*force,182,291)-current.y};
     savedPose.clearRect(0,0,512,384);
     savedPose.drawImage(otter,0,0);
     hello=clock;
@@ -1255,7 +1081,7 @@ const refreshGarden=(function garden(){
       return;
     }
     render();
-    if(reaction!=='water')return;
+    if(!waterTap)return;
     if(splashes.length>=2)splashes.shift();
     splashes.push({time:clock,
       x:Math.round((clientX-pool.left)*854/pool.width),
