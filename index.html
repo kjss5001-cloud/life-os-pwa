@@ -391,7 +391,8 @@ function renderDetail(id,c,filter){
   for(const button of buttons)button.onclick=()=>selectNote(button);
   selectNote([...buttons].find(b=>b.dataset.note===filter)||buttons[0]);
   if(schedule)panel.querySelector('#wardrobe').onclick=()=>{
-    savePanel('life-os.habits',{...habitState(),index:3});
+    const state=habitState();
+    if(state.confirmed[state.day]==null)savePanel('life-os.habits',{...state,index:3});
     goTab('life');
   };
   appendRunButton(c,id);
@@ -479,36 +480,74 @@ const habits=[
   ['일','job','회사명이나 지원 마감일','관심 공고 마감일 확인하기'],
   ['스케줄러','shirt','날씨에 맞춰 챙길 옷','내일 입을 옷 고르기']
 ];
+const habitKey='life-os.habits';
 function habitState(){
-  const saved=readPanel('life-os.habits');
-  if(saved?.day===seoulDay()&&habits[saved.index]&&Array.isArray(saved.done)){
-    // Credit today's existing checks once when upgrading.
-    saved.claimed??=[...saved.done];
-    saved.shells??=saved.claimed.length;
-    return saved;
+  const day=seoulDay();
+  let state=readPanel(habitKey)||{};
+  const migrate=(state.version??0)<2;
+  if(migrate){
+    const claimed=Array.isArray(state.claimed)?state.claimed.length:0;
+    const unused=state.day===day?Math.max(0,claimed-Number(!!state.given)):0;
+    state={version:2,day:state.day,index:state.index,confirmed:{},pendingSync:{},credited:{},
+      givenDay:state.given?state.day:null,shells:Math.max(0,(state.shells??0)-unused)};
   }
-  const history=saved?.history||{};
-  if(saved?.day&&Array.isArray(saved.done))history[saved.day]=saved.done;
-  const recent=Object.fromEntries(Object.entries(history).filter(([date])=>Date.parse(date)>=(dayNumber()-6)*86400000));
-  return {day:seoulDay(),index:null,done:[],history:recent,claimed:[],shells:saved?.shells??0};
+  if(migrate||state.day!==day){
+    const previous=state.day===day&&Number.isInteger(state.index)&&habits[state.index]?state.index:null;
+    state.day=day;
+    state.index=state.confirmed[day]??previous??Math.floor(Math.random()*habits.length);
+    savePanel(habitKey,state);
+  }
+  return state;
+}
+function creditMission(result){
+  if(!validMissionResult(result)||!result?.completed)return false;
+  const {day,index}=result,state=habitState();
+  if(state.confirmed[day]!==index||state.credited[day]!=null)return false;
+  state.credited[day]=index;
+  state.shells++;
+  savePanel(habitKey,state);
+  return true;
+}
+const syncingMissions=new Set();
+async function syncMission(day,index){
+  if(syncingMissions.has(day))return;
+  syncingMissions.add(day);
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),5000);
+  try{
+    const response=await fetch('https://life-os-relay.life-os-hj.workers.dev/mission',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day,index}),
+      signal:controller.signal
+    });
+    if(!response.ok)return;
+    const fresh=habitState();
+    if(fresh.pendingSync[day]===index){
+      delete fresh.pendingSync[day];
+      savePanel(habitKey,fresh);
+    }
+  }catch{/* Keep the local confirmation queued for the next visit. */}
+  finally{clearTimeout(timer);syncingMissions.delete(day)}
+}
+function retryMissions(){
+  for(const [day,index] of Object.entries(habitState().pendingSync))syncMission(day,index);
 }
 function mountLife(box){
   const state=habitState();
-  if(state.index===null){
-    state.index=Math.floor(Math.random()*habits.length);
-    savePanel('life-os.habits',state);
-  }
-  const i=state.index,done=state.done.includes(i);
-  const [name,symbol,prompt,task]=habits[i],count=state.done.length;
+  const i=state.index,locked=state.confirmed[state.day]!=null,given=state.givenDay===state.day;
+  const [name,symbol,prompt,task]=habits[i];
   const info=DATA.life?.find(row=>row.href===TILES[i+2].href)||DATA.life?.[i];
   const noteKey='life-os.lifeNote.'+symbol;
-  const earned=Object.values(state.history||{}).filter(row=>row.includes(i)).length+Number(done);
-  box.innerHTML=`<header><h3>오늘의 뽑기</h3><span>${count}/${habits.length}</span></header>
+  const today=dayNumber();
+  const earned=Object.entries(state.credited).filter(([date,index])=>{
+    const age=today-Date.parse(date)/86400000;
+    return index===i&&age>=0&&age<7;
+  }).length;
+  box.innerHTML=`<header><h3>오늘의 뽑기</h3><span>${state.credited[state.day]!=null?'완료':locked?'확정':'미확정'}</span></header>
     <a class="jump" href="${TILES[i+2].href}">${icon(symbol)}${name} · ${task}</a>
-    <footer><button>다른 분야 뽑기</button><button aria-pressed="${done}">${done?'완료 취소':'완료'}</button></footer>
+    <footer><button ${locked?'disabled':''}>다른 분야 뽑기</button><button ${locked?'disabled':''}>${locked?'확정했어요':'이 미션 확정'}</button></footer>
     <div class="shell-row">
       <output>🐚 보유 ${state.shells}개</output>
-      <button data-give ${state.given||!state.shells?'disabled':''}>${state.given?'오늘 줬어요':'조개 주기'}</button>
+      <button data-give ${given||!(state.shells>0)?'disabled':''}>${given?'오늘 줬어요':'조개 주기'}</button>
       <button data-guide aria-haspopup="dialog">단계 기준표</button>
     </div>
     <dialog class="shell-guide" aria-label="정원 단계 기준표">
@@ -536,34 +575,30 @@ function mountLife(box){
   const give=box.querySelector('[data-give]');
   give.onclick=()=>{
     const fresh=habitState();
-    if(fresh.day!==state.day||fresh.given||fresh.shells<1)return mountLife(box);
+    if(fresh.day!==state.day||fresh.givenDay===fresh.day||!(fresh.shells>0))return mountLife(box);
     give.disabled=true;
     fresh.shells--;
-    fresh.given=true;
-    savePanel('life-os.habits',fresh);
+    fresh.givenDay=fresh.day;
+    savePanel(habitKey,fresh);
     mountLife(box);
   };
-  const [draw,check]=box.querySelectorAll('footer button');
+  const [draw,confirm]=box.querySelectorAll('footer button');
+  const editable=fresh=>fresh.day===state.day&&fresh.index===i&&fresh.confirmed[fresh.day]==null;
   draw.onclick=()=>{
     const fresh=habitState();
-    if(fresh.day===state.day){
+    if(editable(fresh)){
       const others=habits.map((_,j)=>j).filter(j=>j!==i);
-      const open=others.filter(j=>!fresh.done.includes(j));
-      const pool=open.length?open:others;
-      fresh.index=pool[Math.floor(Math.random()*pool.length)];
-      savePanel('life-os.habits',fresh);
+      fresh.index=others[Math.floor(Math.random()*others.length)];
+      savePanel(habitKey,fresh);
     }
     mountLife(box);
   };
-  check.onclick=()=>{
+  confirm.onclick=()=>{
     const fresh=habitState();
-    if(fresh.day===state.day&&fresh.done.includes(i)===done){
-      fresh.done=done?fresh.done.filter(n=>n!==i):[...fresh.done,i];
-      if(!done&&!fresh.claimed.includes(i)){
-        fresh.claimed.push(i);
-        fresh.shells++;
-      }
-      savePanel('life-os.habits',fresh);
+    if(editable(fresh)){
+      fresh.confirmed[fresh.day]=fresh.pendingSync[fresh.day]=i;
+      savePanel(habitKey,fresh);
+      syncMission(fresh.day,i);
     }
     mountLife(box);
   };
@@ -679,6 +714,7 @@ function goTab(id,filter=''){
   if(sections[id]){
     renderDetail(id,c,filter);
   }else if(id==='life'){
+    resumeMissions();
     c.innerHTML=`<nav class="life-links" aria-label="생활 바로가기">${TILES.slice(2,6).map((tile,j)=>{
       const id=habits[j][1],info=DATA.life?.find(row=>row.href===tile.href);
       const status=homeHeadline(id,info)||(DATA.failed?'불러오기 실패':DATA.life?'현황 없음':'불러오는 중…');
@@ -769,11 +805,30 @@ function show(){
     document.getElementById('d2').className=idx===1?'on':'';
   };
 }
+let missionSnapshotDay=seoulDay();
+function resumeMissions(){
+  retryMissions();
+  const day=seoulDay();
+  if(day===missionSnapshotDay||document.hidden)return;
+  missionSnapshotDay=day;
+  dailyState(day).then(state=>{
+    if(creditMission(state?.missionResult)&&curTab==='life')goTab('life');
+  });
+}
+retryMissions();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeMissions()});
 function validRelayState(data){
   const rows=(items,fields)=>Array.isArray(items)&&items.every(row=>
     fields.every(field=>typeof row?.[field]==='string'));
   return Number.isInteger(data?.level)&&data.level>=1&&data.level<=4
-    &&rows(data.summaries,['who','when','body'])&&rows(data.life,['href','when','body']);
+    &&validMissionResult(data.missionResult)&&rows(data.summaries,['who','when','body'])&&rows(data.life,['href','when','body']);
+}
+function validMissionResult(result){
+  if(result==null)return true;
+  const {day,index,completed}=result;
+  return typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))
+    &&new Date(day).toISOString().slice(0,10)===day&&Number.isInteger(index)&&index>=0&&index<=3
+    &&typeof completed==='boolean'&&Object.keys(result).length===3;
 }
 async function dailyState(day){
   const key='life-os.relay.state.v1';
@@ -804,11 +859,12 @@ async function loadDashboard(){
     }).catch(()=>null),
     dailyState(day)
   ]);
-  if(state)return {...base,summaries:state.summaries,pet:{...base?.pet,level:state.level},life:state.life};
+  if(state)return {...base,missionResult:state.missionResult??null,summaries:state.summaries,pet:{...base?.pet,level:state.level},life:state.life};
   if(!base)throw new Error('Dashboard unavailable');
   return base;
 }
 loadDashboard().then(d=>{
+  creditMission(d.missionResult);
   DATA=d;dashboard();homeRun.refresh();if(curTab!=="home")goTab(curTab);summaries=d.summaries||[];show();refreshGarden();
 
 }).catch(()=>{DATA.failed=true;dashboard();if(sections[curTab]||curTab==="auto"||curTab==="life")goTab(curTab);refreshGarden();document.getElementById('summary').innerHTML='<div class="summary-card">현황을 불러오지 못했어요.</div>';});
@@ -1640,7 +1696,7 @@ const refreshGarden=(function garden(){
     msg.hidden=true;
     if(day!==today())refresh();
     if(tap.part){
-      const gift=habitState().given||DATA.pet?.shellTest;
+      const gift=habitState().givenDay===today()||DATA.pet?.shellTest;
       const choice=gift?Math.floor(Math.random()*3):-1;
       if(gift){
         shellDay=day;
@@ -1739,15 +1795,6 @@ const refreshGarden=(function garden(){
   setInterval(checkDay,60000);
   return refresh;
 })();
-function markMission(){
-  const b=document.getElementById('mission-btn');
-  b.textContent='완료했어요 ✓';b.disabled=true;b.style.opacity=.6;
-}
-function doneMission(){
-  localStorage.setItem('mission-'+Math.floor(Date.now()/86400000),'done');
-  markMission();
-}
-
 goTab('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
