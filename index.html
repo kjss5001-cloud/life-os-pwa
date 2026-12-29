@@ -484,12 +484,10 @@ const habitKey='life-os.habits';
 function habitState(){
   const day=seoulDay();
   let state=readPanel(habitKey)||{};
-  const migrate=(state.version??0)<2;
+  const migrate=(state.version??0)<3;
   if(migrate){
-    const claimed=Array.isArray(state.claimed)?state.claimed.length:0;
-    const unused=state.day===day?Math.max(0,claimed-Number(!!state.given)):0;
-    state={version:2,day:state.day,index:state.index,confirmed:{},pendingSync:{},credited:{},
-      givenDay:state.given?state.day:null,shells:Math.max(0,(state.shells??0)-unused)};
+    state={version:3,day,index:Math.floor(Math.random()*habits.length),confirmed:{},pendingSync:{},credited:{},
+      givenDay:null,shells:0};
   }
   if(migrate||state.day!==day){
     const previous=state.day===day&&Number.isInteger(state.index)&&habits[state.index]?state.index:null;
