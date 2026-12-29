@@ -1793,7 +1793,8 @@ const refreshGarden=(function garden(){
   setInterval(checkDay,60000);
   return refresh;
 })();
-goTab('home');
+const initialTab=new URLSearchParams(location.search).get('tab');
+goTab(initialTab==='auto'?'auto':'home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 <dialog id="pdf-view" aria-labelledby="pdf-title">
