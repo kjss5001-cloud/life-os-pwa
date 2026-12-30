@@ -731,7 +731,7 @@ function goTab(id,filter=''){
       return `<div class="card project-card"><div class="who"><span>${icon('req')}${escapeText(plainName(p.name))}</span><span>${escapeText(p.owner)}</span></div>
        <div class="body" title="${escapeText(detail).replaceAll('"','&quot;')}">${escapeText(status)}<strong>→ ${escapeText(p.next?.split(' · ')[0])}</strong></div>
        ${p.name.includes('유튜브')?'<a class="linkBtn" style="display:inline-block;text-decoration:none" href="hatch://space/ai-tim-dantogbang">유튜브·릴스 회의방 ›</a>':p.name.includes('생활자동화')?'<a class="linkBtn" style="display:inline-block;text-decoration:none" href="hatch://space/ai-tim-dantogbang">Life OS 앱·위젯 개발방 ›</a>':'<button class="linkBtn" data-request="${i}">지시 작성</button>'}
-       ${p.name.includes('게임')?'<a class="linkBtn" style="display:inline-block;text-decoration:none" href="https://chatgpt.com/c/6b2942a0-15b4-83e8-bef6-978b170e7f27">GPT 작업창 ›</a>':''}</div>`;
+       ${p.name.includes('게임')?'<a class="linkBtn" style="display:inline-block;text-decoration:none" href="https://chatgpt.com/c/6b27de7a-2f50-83ee-8933-8da48615000f">GPT 작업창 ›</a>':''}</div>`;
     }).join('');
     c.innerHTML=`<div class="project-cards">${rows}</div><div class="card request-form"><div class="who"><span>${icon('req')}새 지시 보내기</span></div>
       <label>담당</label><select id="who2"><option>짱구</option><option>맹구</option><option>클로드</option><option>코덱스</option><option>모두</option></select>
