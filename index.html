@@ -831,7 +831,7 @@ function validMissionResult(result){
 async function dailyState(day){
   const key='life-os.relay.state.v1';
   const cached=readPanel(key);
-  const fresh=!cached?.value||cached.value.summaries?.every(row=>row.body.length>=200);
+  const fresh=!cached?.value||(cached.value.home&&cached.value.summaries?.every(row=>row.body.length>=200));
   if(cached?.day===day&&fresh)return validRelayState(cached.value)?cached.value:null;
   // Count failed attempts too, so reopening offline never loops on the relay.
   savePanel(key,{day});
