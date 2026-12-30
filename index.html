@@ -831,7 +831,8 @@ function validMissionResult(result){
 async function dailyState(day){
   const key='life-os.relay.state.v1';
   const cached=readPanel(key);
-  if(cached?.day===day)return validRelayState(cached.value)?cached.value:null;
+  const fresh=cached?.value?.summaries?.every(row=>row.body.length>=200);
+  if(cached?.day===day&&fresh)return validRelayState(cached.value)?cached.value:null;
   // Count failed attempts too, so reopening offline never loops on the relay.
   savePanel(key,{day});
   const controller=new AbortController();
@@ -1793,8 +1794,7 @@ const refreshGarden=(function garden(){
   setInterval(checkDay,60000);
   return refresh;
 })();
-const initialTab=new URLSearchParams(location.search).get('tab');
-goTab(initialTab==='auto'?'auto':'home');
+goTab('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 <dialog id="pdf-view" aria-labelledby="pdf-title">
