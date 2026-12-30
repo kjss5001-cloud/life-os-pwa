@@ -70,8 +70,19 @@
     return "이 기기에 키 저장됨 · 서버 확인 전.";
   }
 
+  function copyValue(value,{legacyCopy,modernCopy,manual,success}){
+    if(typeof value!=="string"||!value){manual();return Promise.resolve(false);}
+    try{if(legacyCopy(value)===true){success();return Promise.resolve(true);}}catch{}
+    let pending;
+    try{pending=modernCopy(value);}catch{}
+    if(pending&&typeof pending.then==="function"){
+      return pending.then(()=>{success();return true;},()=>{manual();return false;});
+    }
+    manual();return Promise.resolve(false);
+  }
+
   // Same code is used by offline Node tests; browser path is the only UI initializer.
-  if(typeof module==="object"&&module.exports){module.exports={createController,commandValid,tokenValid,pairStatus};return;}
+  if(typeof module==="object"&&module.exports){module.exports={createController,commandValid,tokenValid,pairStatus,copyValue};return;}
   if(location.origin!=="https://kjss5001-cloud.github.io"||
      !(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches))return;
   if(typeof goTab!=="function")return;
@@ -128,37 +139,51 @@
   window.addEventListener("pageshow",()=>schedule());
 
   const home=document.getElementById("view-home");
-  if(home){
-    const details=document.createElement("details");
-    details.className="card";
-    const summary=document.createElement("summary");summary.textContent="위젯 연결 설정";
+  const heading=home?.querySelector("header h1");
+  if(home&&heading){
+    // One compact button at the existing top title; the controls live in a modal only.
+    const opener=document.createElement("button");
+    opener.type="button";opener.textContent="위젯 연결";opener.setAttribute("aria-haspopup","dialog");
+    opener.setAttribute("aria-controls","life-os-pair-dialog");
+    opener.style.cssText="flex:none;white-space:nowrap;font-size:11px;line-height:1.1;padding:7px 8px;border:1px solid var(--line);border-radius:10px;background:#ffffff09;color:#d4e9fa";
+    const titleRow=document.createElement("div");
+    titleRow.style.cssText="display:flex;align-items:center;gap:7px;flex-wrap:wrap";
+    heading.before(titleRow);titleRow.append(heading,opener);
+
+    const popup=document.createElement("dialog");
+    popup.id="life-os-pair-dialog";popup.className="shell-guide";
+    popup.setAttribute("aria-labelledby","life-os-pair-title");
+    popup.style.cssText="box-sizing:border-box;padding:16px;max-width:calc(100% - 24px);max-height:calc(100dvh - 48px);overflow:auto";
+    const top=document.createElement("header");
+    const title=document.createElement("strong");title.id="life-os-pair-title";title.textContent="위젯 연결 설정";
+    const close=document.createElement("button");close.type="button";close.textContent="닫기";
+    close.setAttribute("aria-label","위젯 연결 설정 닫기");
+    close.style.cssText="border:1px solid var(--line);border-radius:10px;padding:6px 12px;color:white;background:#ffffff09;font-size:13px";
+    top.append(title,close);
     const status=document.createElement("p");status.setAttribute("role","status");
-    const note=document.createElement("small");note.textContent="연결 키는 이 기기에서만 복사하세요. Muse에는 등록용 해시만 전달합니다.";
+    const note=document.createElement("small");note.textContent="위젯 키는 이 아이폰의 Scriptable에만 붙여넣으세요. Muse에는 등록용 해시만 전달합니다.";
+    const feedback=document.createElement("p");feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
     const button=(text,fn)=>{
       const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=text;
-      b.addEventListener("click",fn);details.append(b);return b;
+      b.addEventListener("click",fn);popup.append(b);return b;
     };
-    details.append(summary,status,note);
-    let digest=null;
+    popup.append(top,status,note);
+    let digest=null,copyEpoch=0,lastValue="",lastWhat="";
     async function updateDigest(){
-      const t=getToken();digest=null;
+      const t=getToken();digest=null;updatePair();
       if(!tokenValid(t))return;
       const a=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));
       if(getToken()===t)digest=Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,"0")).join("");
+      updatePair();
     }
     const create=button("연결 키 만들기",async()=>{
       if(tokenValid(getToken()))return;
       const raw=crypto.getRandomValues(new Uint8Array(32));
       const key=btoa(String.fromCharCode(...raw)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
-      if(!storage.set(TOKEN_KEY,key)){status.textContent="이 기기에 키를 저장하지 못했어요.";return;}
+      if(!storage.set(TOKEN_KEY,key)){feedback.textContent="이 기기에 키를 저장하지 못했어요.";return;}
       block();await updateDigest().catch(()=>{});updatePair();
     });
-    async function copy(value,what){
-      if(!value)return;
-      try{await navigator.clipboard.writeText(value);status.textContent=what+" 복사됨";}
-      catch{status.textContent="복사할 수 없어요. 홈 화면 웹앱에서 다시 시도해 주세요.";}
-    }
-    const copyRaw=button("위젯 연결 키 복사 (이 기기용)",()=>copy(getToken(),"연결 키"));
+    const copyRaw=button("위젯 연결 키 복사",()=>copy(getToken(),"위젯 연결 키"));
     const copyDigest=button("Muse 등록용 해시 복사",()=>copy(digest,"등록용 해시"));
     const retry=button("등록 완료 · 연결 재확인",()=>{
       if(!tokenValid(getToken()))return;
@@ -166,14 +191,70 @@
     });
     const clear=button("이 기기 연결 해제",()=>{
       if(!confirm("이 기기의 위젯 연결 키를 삭제할까요? 재연결 시 새 등록이 필요합니다."))return;
-      stop();storage.remove(TOKEN_KEY);storage.remove(BLOCK_KEY);digest=null;blockedMemory=false;connectionStatus="unknown";updatePair();
+      stop();storage.remove(TOKEN_KEY);storage.remove(BLOCK_KEY);digest=null;blockedMemory=false;connectionStatus="unknown";clearCopy();updatePair();
     });
+    clear.classList.add("gray");
+    popup.append(feedback);
+    const setHidden=(element,hidden)=>{element.hidden=hidden;element.style.display=hidden?"none":"";};
+    const manualBox=document.createElement("div");setHidden(manualBox,true);
+    const field=document.createElement("textarea");field.readOnly=true;field.rows=2;
+    field.setAttribute("aria-label","복사할 값");field.setAttribute("autocomplete","off");field.setAttribute("autocapitalize","off");field.spellcheck=false;
+    field.style.cssText="font-size:16px;width:100%;box-sizing:border-box;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere";
+    const manualHint=document.createElement("small");manualHint.textContent="아래 값을 길게 누른 뒤 ‘복사’를 선택하세요. 위젯 연결 키는 다른 사람에게 보내지 마세요.";
+    manualBox.append(manualHint,field);popup.append(manualBox);
+    const manualButton=button("직접 선택해서 복사",()=>{if(lastValue)showManual(lastValue,lastWhat);});
+    manualButton.classList.add("gray");setHidden(manualButton,true);
+    function selectField(value){
+      setHidden(manualBox,false);field.value=value;
+      try{field.focus({preventScroll:true});}catch{field.focus();}
+      try{field.select();field.setSelectionRange(0,value.length);}catch{}
+    }
+    function hideField(){field.value="";setHidden(manualBox,true);field.blur();}
+    function showManual(value,what){
+      if(!value)return;
+      selectField(value);feedback.textContent=what+"을 길게 눌러 ‘복사’를 선택하세요.";
+      setHidden(manualButton,false);
+    }
+    function clearCopy(){
+      copyEpoch++;lastValue="";lastWhat="";hideField();setHidden(manualButton,true);feedback.textContent="";
+    }
+    function copy(value,what){
+      clearCopy();
+      if(!value){feedback.textContent="아직 준비 중이에요. 잠시 후 다시 눌러 주세요.";return;}
+      const version=copyEpoch;
+      lastValue=value;lastWhat=what;
+      const current=()=>version===copyEpoch&&popup.open;
+      // Legacy copy and modern Clipboard request are initiated directly from the button click.
+      // The visible read-only fallback stays local and is cleared on close or backgrounding.
+      copyValue(value,{
+        legacyCopy:v=>{
+          selectField(v);
+          return typeof document.execCommand==="function"&&document.execCommand("copy");
+        },
+        modernCopy:v=>navigator.clipboard?.writeText(v),
+        success:()=>{
+          if(!current())return;hideField();setHidden(manualButton,false);
+          feedback.textContent=what+" 복사됨. 붙여넣기가 안 되면 ‘직접 선택해서 복사’를 눌러 주세요.";
+        },
+        manual:()=>{if(current())showManual(value,what);}
+      });
+    }
     updatePair=()=>{
-      const has=tokenValid(getToken());create.hidden=has;
-      for(const b of [copyRaw,copyDigest,retry,clear])b.hidden=!has;
+      const has=tokenValid(getToken());setHidden(create,has);
+      for(const b of [copyRaw,copyDigest,retry,clear])setHidden(b,!has);
+      copyDigest.disabled=!digest;
       status.textContent=pairStatus(has,isBlocked(),connectionStatus);
     };
-    updatePair();updateDigest().catch(()=>{});home.append(details);
+    opener.addEventListener("click",()=>{clearCopy();updatePair();updateDigest().catch(()=>{feedback.textContent="등록용 해시를 준비하지 못했어요. 다시 열어 주세요.";});popup.showModal();});
+    close.addEventListener("click",()=>popup.close());
+    popup.addEventListener("click",event=>{
+      if(event.target!==popup)return;
+      const r=popup.getBoundingClientRect();
+      if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)popup.close();
+    });
+    popup.addEventListener("close",()=>{clearCopy();opener.focus();});
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)clearCopy();});
+    updatePair();updateDigest().catch(()=>{});document.body.append(popup);
   }
   schedule();
 })();
