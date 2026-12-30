@@ -831,7 +831,7 @@ function validMissionResult(result){
 async function dailyState(day){
   const key='life-os.relay.state.v1';
   const cached=readPanel(key);
-  const fresh=cached?.value?.summaries?.every(row=>row.body.length>=200);
+  const fresh=!cached?.value||cached.value.summaries?.every(row=>row.body.length>=200);
   if(cached?.day===day&&fresh)return validRelayState(cached.value)?cached.value:null;
   // Count failed attempts too, so reopening offline never loops on the relay.
   savePanel(key,{day});
@@ -858,7 +858,7 @@ async function loadDashboard(){
     }).catch(()=>null),
     dailyState(day)
   ]);
-  if(state)return {...base,missionResult:state.missionResult??null,summaries:state.summaries,pet:{...base?.pet,level:state.level},life:state.life};
+  if(state)return {...base,missionResult:state.missionResult??null,summaries:state.summaries,pet:{...base?.pet,level:state.level},life:state.life,...(state.home?{schedule:state.home.schedule,cleanup:state.home.cleanup}:{})};
   if(!base)throw new Error('Dashboard unavailable');
   return base;
 }
@@ -1797,7 +1797,6 @@ const refreshGarden=(function garden(){
 goTab('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
-<script src="landing-client.js?v=56bec26"></script>
 <dialog id="pdf-view" aria-labelledby="pdf-title">
   <header>
     <button type="button" id="pdf-back" autofocus>← 뒤로가기</button>
